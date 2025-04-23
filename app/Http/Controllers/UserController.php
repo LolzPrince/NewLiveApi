@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Announcement;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\VerificationCodeMail;
+use Illuminate\Support\Carbon;
+
+class UserController extends Controller
+{
+    public function register(Request $request)
+    {
+        $validated = $request->validate(
+            ['name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users',
+            'phone' => 'required|digits:10|unique:users',
+            'password' => 'required|string|min:8|confirmed',
+            'checked' => 'required']);
+
+        // Проверяем существование пользователя
+        $user = User::where('email', $validated['email'])->first();
+
+        if ($user) {
+            // Если пользователь не подтвердил email
+            if (!$user->email_verified) {
+                // Проверяем, не истек ли срок действия предыдущего кода
+                if ($user->verification_expires_at && $user->verification_expires_at->gt(now())) {
+                    return response()->json([
+                        'message' => 'На этот email уже был отправлен код подтверждения',
+                        'requires_verification' => true,
+                        'verification_token' => $this->createVerificationToken($user),
+                    ], 200);
+                }
+
+                // Обновляем данные пользователя и отправляем новый код
+                $user->update([
+                    'name' => $validated['name'],
+                    'phone' => $validated['phone'],
+                    'password' => bcrypt($validated['password']),
+                ]);
+
+                $verificationCode = $user->generateVerificationCode();
+                $this->sendVerificationCode($user, $verificationCode);
+
+                return response()->json([
+                    'message' => 'Новый код подтверждения отправлен',
+                    'requires_verification' => true,
+                    'verification_token' => $this->createVerificationToken($user),
+                ], 200);
+            }
+
+            return response()->json(['error' => 'Пользователь с таким email уже существует'], 422);
+        }
+
+        // Создаем нового пользователя
+        $token = Str::random(27);
+        $data = $request->all(["name", "email", "phone"]);
+        $data['token'] = $token;
+        $data['password'] = Hash::make($request->get('password'));
+        $user = User::create($data);
+
+        $verificationCode = $user->generateVerificationCode();
+        $this->sendVerificationCode($user, $verificationCode);
+        $user->save();
+
+        return response()->json([
+            'message' => 'Код подтверждения отправлен',
+            'requires_verification' => true,
+            'verification_token' => $this->createVerificationToken($user),
+        ], 201);
+    }
+    public function verify(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'code' => 'required|string|size:6',
+            'token' => 'required|string',
+        ]);
+
+        $user = User::where('email', $request->email)->firstOrFail();
+
+        if (!$this->validateVerificationToken($user, $request->token)) {
+            return response()->json(['error' => 'Invalid token'], 401);
+        }
+
+        if ($user->hasExceededVerificationAttempts()) {
+            return response()->json(['error' => 'Too many attempts. Please request a new code.'], 429);
+        }
+
+        if ($user->verification_code !== $request->code) {
+            $user->incrementVerificationAttempts();
+            return response()->json(['error' => 'Invalid verification code'], 422);
+        }
+
+        // Проверяем, не устарел ли код (например, 15 минут)
+        if ($user->verification_code_sent_at->diffInMinutes(Carbon::now()) > 15) {
+            return response()->json(['error' => 'Verification code expired'], 422);
+        }
+
+        $user->markEmailAsVerified();
+        $token = $user->token;
+
+        return response()->json([
+            'message' => 'Email verified successfully',
+            'token' => $token,
+            'user_id' => $user->id,
+        ]);
+    }
+
+    public function resend(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $user = User::where('email', $request->email)->firstOrFail();
+
+        // Если email уже подтвержден
+        if ($user->email_verified) {
+            return response()->json(['error' => 'Email уже подтвержден'], 400);
+        }
+
+        $verificationCode = $user->generateVerificationCode();
+        $this->sendVerificationCode($user, $verificationCode);
+
+        return response()->json([
+            'message' => 'Новый код подтверждения отправлен',
+            'verification_token' => $this->createVerificationToken($user),
+        ]);
+    }
+
+    protected function sendVerificationCode(User $user, string $code)
+    {
+        Mail::to($user->email)->send(new VerificationCodeMail($code));
+    }
+
+    protected function createVerificationToken(User $user): string
+    {
+        return hash('sha256', $user->id . $user->email . config('app.key'));
+    }
+
+    protected function validateVerificationToken(User $user, string $token): bool
+    {
+        return $token === $this->createVerificationToken($user);
+    }
+    function auth(Request $request){
+        $validate = Validator::make($request->all(), [
+            'phone' => 'required|digits:10',
+            'password' => 'required']);
+        if ($validate->fails()){
+            return response()->json(["error"=>["errors"=>$validate->errors()]], 400);
+        }
+        $token = Str::random(27);
+        $user = User::where('phone', $request->get('phone'))->first();
+        if ($user && Hash::check($request->get('password'), $user->password)) {
+            $user->token = $token;
+            $user->save();
+            return response(['token' => $token, 'user_id' => $user->id]);
+        }
+        return response()->json(['message' => 'Неверный номер телефона или пароль'], 401);
+    }
+    function getUser(Request $request){
+        $user = User::where('token', $request->get('token'))->first();
+        if (is_null($user)){
+            return response()->json([
+                "message"=>"Unauthorized"
+            ], status: 401);
+        }
+        $user->ann_count = Announcement::where('user_id', $user->id)->count();
+        $user->fin_count = Announcement::where('user_id', $user->id)->where('status_id', 3)->count();
+        return response()->json($user);
+    }
+}

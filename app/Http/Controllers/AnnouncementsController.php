@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Announcement;
+use App\Models\Image;
+use App\Models\TypeAnnouncement;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\Request;
+use App\Http\Controllers\UserController;
+use Illuminate\Support\Str;
+
+class AnnouncementsController extends Controller
+{
+    function main_ann(Request $request)
+    {
+        // Получаем пользователя
+        $user = User::where("token", $request->bearerToken())->first();
+
+        // Базовый запрос с условиями фильтрации
+        $baseQuery = Announcement::where('user_id', $user->id)
+            ->whereHas('status', fn($q) => $q->where('code', $request->status))
+            ->with([
+                'images:ads_id,path',
+                'typeAnnouncement:id,code',
+                'animal:id,code',
+                'announcementIcons.icon:id,icon_description,icon_symbol'
+            ]);
+
+        // Получаем записи с пагинацией
+        $announcements = $baseQuery->clone()
+            ->skip($request->start)
+            ->take(12)
+            ->get()
+            ->map(function ($item) {
+                // Добавляем type_code
+                $item->type_code = $item->typeAnnouncement->code ?? null;
+                unset($item->typeAnnouncement, $item->type_id);
+
+                // Добавляем animal_code
+                $item->animal_code = $item->animal->code ?? null;
+                unset($item->animal, $item->animal_id);
+
+                // Формируем notes с иконками
+                $item->notes = $item->announcementIcons->map(function ($ai) {
+                    return [
+                        'icon_id' => $ai->icon->id,
+                        'description' => $ai->icon->icon_description,
+                        'icon_symbol' => $ai->icon->icon_symbol
+                    ];
+                });
+                unset($item->announcementIcons);
+
+                return $item;
+            });
+
+        // Считаем общее количество записей
+        $totalCount = $baseQuery->count();
+
+        return response()->json([
+            'ann' => $announcements,
+            'count' => $totalCount
+        ]);
+    }
+    function all(Request $request){
+        return response(null);
+    }
+    function search(Request $request) {
+        // Получаем параметры запроса
+        $address = $request->get('address');
+        $search = $request->get('search');
+        $animal_id = $request->get('animal_id');
+        $type_id = $request->get('type_id');
+        $start = $request->get('start');
+        $count = $request->get('count');
+
+        // Базовый запрос с условиями
+        $query = Announcement::where('status_id', 1)
+            ->when($address, function ($query, $address) {
+                return $query->where('address', 'LIKE', '%' . $address . '%');
+            })
+            ->when($search, function ($query, $search) {
+                return $query->where(function ($query) use ($search) {
+                    $query->where('description', 'LIKE', '%' . $search . '%')
+                        ->orWhere('address', 'LIKE', '%' . $search . '%');
+                });
+            })
+            ->when($animal_id, function ($query, $animal_id) {
+                return $query->where('animal_id', $animal_id);
+            })
+            ->when($type_id, function ($query, $type_id) {
+                return $query->where('type_id', $type_id);
+            });
+
+        // Клонируем запрос для подсчета общего количества
+        $countQuery = clone $query;
+
+        // Получаем результаты с пагинацией
+        $announcements = $query
+            ->when($search, function ($query, $search) {
+                return $query->orderByRaw('
+            CASE WHEN description LIKE ? THEN 1 ELSE 0 END +
+            CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC',
+                    [$search, $search]);
+            })
+            ->orderBy('date', 'desc')
+            ->skip($start)
+            ->take($count)
+            ->with([
+                'images:ads_id,path',
+                'typeAnnouncement:id,code',
+                'animal:id,code',
+                'announcementIcons.icon:id,icon_description,icon_symbol' // Загружаем связанные иконки
+            ])
+            ->get()
+            ->map(function ($item) {
+                // Добавляем type_code к результату
+                $item->type_code = $item->typeAnnouncement->code ?? null;
+                unset($item->typeAnnouncement, $item->type_id);
+
+                // Добавляем animal_code к результату
+                $item->animal_code = $item->animal->code ?? null;
+                unset($item->animal, $item->animal_id);
+
+                // Формируем notes с иконками
+                $item->notes = $item->announcementIcons->map(function ($ai) {
+                    return [
+                        'icon_id' => $ai->icon->id,
+                        'description' => $ai->icon->icon_description,
+                        'icon_symbol' => $ai->icon->icon_symbol
+                    ];
+                });
+                unset($item->announcementIcons);
+
+                return $item;
+            });
+
+        // Получаем общее количество
+        $totalCount = $countQuery->count();
+
+        return response([
+            'ann' => $announcements,
+            'count' => $totalCount
+        ]);
+    }
+    function get(Request $request, $id){
+        $user = User::where("token", $request->bearerToken())->first();
+        $ann = Announcement::with(['images:id,ads_id,path', 'user:id,name,phone', 'status'])
+            ->findOrFail($id);
+
+        // Проверяем, что объявление активно или пользователь - владелец
+        if ($ann->status->code !== 'actived') {
+            $currentUserId = $user->id; // Получаем ID текущего пользователя
+
+            if ($ann->user_id !== $currentUserId) {
+                return response()->json([
+                    'error' => 'У вас нет прав на просмотр этого объявления',
+                    'reason' => 'Объявление не активно и вы не являетесь его владельцем'
+                ], 403);
+            }
+        }
+
+        return response()->json(['ann' => $ann]);
+    }
+    function add(Request $request) {
+        $validate = Validator::make($request->all(), [
+            "animal_id" => 'required|exists:animals,id',
+            "description" => 'required|string|max:255',
+            'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048', // Проверка на изображение и ограничение размера до 2MB
+            'images' => 'max:5', // Ограничение количества файлов до 5
+            "address" => 'required|string',
+            "date" => 'required|date',
+            "type_id" => 'required|exists:type_announcements,id', // Убедитесь, что type_id передан
+        ]);
+
+        if ($validate->fails()) {
+            return response($validate->errors(), 204);
+        }
+
+        $data = $request->all();
+        $data['user_id'] = User::where('token', $request->bearerToken())->first()->id;
+
+        // Создаем запись объявления
+        $announcement = Announcement::create($data);
+
+        // Получаем код из таблицы type_announcements
+        $typeAnnouncement = TypeAnnouncement::find($data['type_id']);
+        $code = $typeAnnouncement->code;
+
+        // Проверяем, есть ли изображения
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $key=>$image) {
+                // Генерируем случайную строку длиной 5 символов
+                $randomString = Str::random(5);
+                // Формируем новое имя файла
+                $filename = "{$code}_{$announcement->id}_{$randomString}." . $image->getClientOriginalExtension();
+                // Сохраняем изображение в storage и получаем путь
+                $path = $image->storeAs("announcements/{$code}", $filename, 'public'); // Папка с кодом
+                Image::create(['ads_id'=>$announcement->id, 'path'=>"/".$path, 'code'=>"IMG_{$announcement->id}_{$key}_" . Str::random(3)]);
+            }
+
+        }
+
+        return response()->json([
+            'id' => $announcement->id,
+        ]);
+    }
+    function delite_ann(Request $request){
+        if(User::where('token', $request->bearerToken())->first()->id){
+            $ann = Announcement::find($request->get('ann_id'));
+            if($ann){
+                $ann['status_id'] = 4;
+                $ann->save();
+                return response()->json($request->get('ann_id'), 204);
+            }
+            return response()->json(['message' => 'Объявление не найдено'], 404);
+        }
+        return response()->json(['message' => 'Неверный пользователь'], 401);
+    }
+    function get_types(Request $request){
+        return response()->json(TypeAnnouncement::all());
+    }
+    function edit_ann(Request $request){
+        if(User::where('token', $request->bearerToken())->first()->id){
+            $ann = Announcement::find($request->get('id'));
+            if($ann){
+                $ann['date'] = $request->get('date');
+                $ann['description'] = $request->get('description');
+                $ann['address'] = $request->get('address');
+                $ann->save();
+                return response()->json($request->get('id'), 204);
+            }
+            return response()->json(['message' => 'Объявление не найдено'], 404);
+        }
+        return response()->json(['message' => 'Неверный пользователь'], 401);
+    }
+}
