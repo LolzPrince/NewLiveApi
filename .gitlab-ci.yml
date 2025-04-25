@@ -3,7 +3,6 @@ image: php:8.3
 services:
   - mysql:8.2
 
-
 variables:
   # Настройки MySQL контейнера
   MYSQL_ROOT_PASSWORD: root
@@ -45,12 +44,14 @@ before_script:
   # Генерация ключа приложения
   - php artisan key:generate
 
-  # Ожидание готовности MySQL (новая версия)
-  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql-db;dbname=new_live', 'root', 'root'); exit(0); } catch (PDOException \$e) { exit(1); }" && break || sleep 5; done
+  # Ожидание готовности MySQL
+  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=new_live', 'root', 'root'); exit(0); } catch (PDOException \$e) { exit(1); }" && break || sleep 5; done
 
-  # Запуск миграций
+  # Импорт SQL дампа вместо миграций
+  - mysql -h mysql -u root -proot new_live < database/migrations/dump.sql
+
+  # Очистка конфигурации
   - php artisan config:clear
-  - php artisan migrate --force
 
 stages:
   - test
