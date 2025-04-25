@@ -1,7 +1,8 @@
 image: php:8.3
 
 services:
-  - mysql:8.2
+  - name: mysql:8.2
+    alias: mysql
 
 variables:
   # Настройки MySQL контейнера
@@ -12,12 +13,11 @@ variables:
 
   # Настройки Laravel
   DB_CONNECTION: mysql
-  DB_HOST: mysql  # Должен совпадать с алиасом сервиса
+  DB_HOST: mysql
   DB_PORT: 3306
   DB_DATABASE: new_live
   DB_USERNAME: root
   DB_PASSWORD: root
-  DB_SOCKET: "/var/run/mysqld/mysqld.sock"
 
 cache:
   paths:
@@ -25,9 +25,9 @@ cache:
     - .env
 
 before_script:
-  # Установка зависимостей
+  # Установка системных зависимостей
   - apt-get update -yqq
-  - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev
+  - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev mysql-client
 
   # Установка PHP расширений
   - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
@@ -45,9 +45,9 @@ before_script:
   - php artisan key:generate
 
   # Ожидание готовности MySQL
-  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=new_live', 'root', 'root'); exit(0); } catch (PDOException \$e) { exit(1); }" && break || sleep 5; done
+  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=$MYSQL_DATABASE', '$MYSQL_USER', '$MYSQL_PASSWORD'); exit(0); } catch (PDOException \$e) { sleep(5); }" && break || sleep 5; done
 
-  # Импорт SQL дампа вместо миграций
+  # Импорт SQL дампа
   - mysql -h mysql -u root -proot new_live < database/migrations/dump.sql
 
   # Очистка конфигурации
