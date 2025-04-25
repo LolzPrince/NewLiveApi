@@ -46,7 +46,7 @@ before_script:
   - php artisan key:generate
 
   # Ожидание готовности MySQL (новая версия)
-  - timeout 60 bash -c 'until php -r "try { \$pdo = new PDO(\"mysql:host=mysql-db;dbname=new_live\", \"root\", \"root\"); \$pdo->query(\"SELECT 1\"); exit(0); } catch (PDOException \$e) { exit(1); }"; do sleep 5; echo \"Waiting for MySQL...\"; done'
+  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=new_live', 'root', 'root'); exit(0); } catch (PDOException \$e) { exit(1); }" && break || sleep 5; done
 
   # Запуск миграций
   - php artisan config:clear
