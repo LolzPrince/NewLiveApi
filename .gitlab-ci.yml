@@ -2,16 +2,13 @@ image: php:8.3
 
 services:
   - name: mysql:8.2
-    alias: mysql
+    alias: mysql # Важно: используем alias для корректного разрешения имени хоста
 
 variables:
-  # Настройки MySQL
   MYSQL_ROOT_PASSWORD: root
   MYSQL_DATABASE: new_live
   MYSQL_USER: root
   MYSQL_PASSWORD: root
-
-  # Настройки Laravel
   DB_CONNECTION: mysql
   DB_HOST: mysql
   DB_PORT: 3306
@@ -25,32 +22,20 @@ cache:
     - .env
 
 before_script:
-  # Установка системных зависимостей
   - apt-get update -yqq
   - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev default-mysql-client
-
-  # Установка PHP расширений
   - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
-
-  # Установка Composer
   - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-
-  # Установка зависимостей проекта
   - composer install --prefer-dist --no-interaction
-
-  # Копирование тестового окружения
   - cp .env.testing .env
-
-  # Генерация ключа приложения
   - php artisan key:generate
 
-  # Ожидание готовности MySQL (с коррекцией переменных)
-  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=$MYSQL_DATABASE', '$MYSQL_USER', '$MYSQL_PASSWORD'); exit(0); } catch (PDOException \$e) { sleep(5); }" && break || sleep 5; done
+  # Исправленное ожидание MySQL с раскрытием переменных и использованием alias
+  - for i in {1..10}; do mysql -h mysql -u "$MYSQL_USER" -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1" && break; sleep 5; done
 
-  # Импорт SQL дампа
-  - mysql -h mysql -u root -proot new_live < database/migrations/dump.sql
+  # Исправленный импорт SQL дампа с использованием alias
+  - mysql -h mysql -u "$MYSQL_USER" -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < database/migrations/dump.sql
 
-  # Очистка конфигурации
   - php artisan config:clear
 
 stages:
