@@ -1,22 +1,24 @@
 image: php:8.3
 
 services:
-  - mysql:8.2
-  - name: mysql
-    alias: mysql
+  - name: mysql:8.2
+    alias: mysql-db  # Используем явный алиас
 
 variables:
-  # MySQL service variables
-  MYSQL_DATABASE: new_live
+  # Настройки MySQL контейнера
   MYSQL_ROOT_PASSWORD: root
+  MYSQL_DATABASE: new_live
   MYSQL_USER: root
   MYSQL_PASSWORD: root
-  # Laravel environment variables (will override .env.testing)
-  DB_HOST: mysql
+
+  # Настройки Laravel
+  DB_CONNECTION: mysql
+  DB_HOST: mysql-db  # Должен совпадать с алиасом сервиса
   DB_PORT: 3306
   DB_DATABASE: new_live
   DB_USERNAME: root
   DB_PASSWORD: root
+  DB_SOCKET: "/var/run/mysqld/mysqld.sock"
 
 cache:
   paths:
@@ -24,27 +26,31 @@ cache:
     - .env
 
 before_script:
-  # Install system dependencies
+  # Установка зависимостей
   - apt-get update -yqq
   - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev
-  # Install PHP extensions
+
+  # Установка PHP расширений
   - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
-  # Install Xdebug for coverage
-  - pecl install xdebug
-  - docker-php-ext-enable xdebug
-  # Install Composer
+
+  # Установка Composer
   - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-  # Install dependencies
+
+  # Установка зависимостей проекта
   - composer install --prefer-dist --no-interaction
-  # Copy testing environment file
+
+  # Копирование тестового окружения
   - cp .env.testing .env
-  # Generate application key
+
+  # Генерация ключа приложения
   - php artisan key:generate
-  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=new_live', 'root', 'root'); exit(0); } catch (PDOException \$e) { exit(1); }" && break || sleep 5; done
-  # Run migrations and seeders if needed
+
+  # Ожидание готовности MySQL (новая версия)
+  - timeout 60 bash -c 'until php -r "try { \$pdo = new PDO(\"mysql:host=mysql-db;dbname=new_live\", \"root\", \"root\"); \$pdo->query(\"SELECT 1\"); exit(0); } catch (PDOException \$e) { exit(1); }"; do sleep 5; echo \"Waiting for MySQL...\"; done'
+
+  # Запуск миграций
+  - php artisan config:clear
   - php artisan migrate --force
-  # Optional: if you have seeders
-  # - php artisan db:seed --force
 
 stages:
   - test
@@ -53,18 +59,13 @@ stages:
 test:
   stage: test
   script:
-    - php artisan config:clear
     - php artisan test --coverage-text --colors=never
 
 deploy:
   stage: deploy
   script:
     - echo "Deploying to production..."
-    # Add your deployment commands here
-    # For example:
-    # - rsync -avz --delete ./ user@server:/path/to/project
   environment:
     name: production
-    url: https://89.169.2.138
   only:
-    - main  # or your production branch name
+    - main
