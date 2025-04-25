@@ -68,7 +68,7 @@ deploy_production:
   script:
     - echo "Deploying to server..."
     - apt-get update && apt-get install -y sshpass
-    - sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP "
+    - sshpass -p gMF5Cg173s_Ym2 ssh -o StrictHostKeyChecking=no root@89.169.2.138 "
       cd /path/to/your/laravel/project &&
       git pull origin main &&
       composer install --no-interaction &&
