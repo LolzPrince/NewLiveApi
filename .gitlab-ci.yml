@@ -58,6 +58,7 @@ test:
 deploy:
   stage: deploy
   script:
+    - php artisan serve
     - echo "Deploying..."
   only:
     - main
