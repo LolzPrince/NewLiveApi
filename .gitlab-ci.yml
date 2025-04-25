@@ -69,16 +69,16 @@ deploy_production:
     - echo "Deploying to server..."
     - apt-get update && apt-get install -y sshpass
     - sshpass -p gMF5Cg173s_Ym2 ssh -o StrictHostKeyChecking=no root@89.169.2.138 "
-      cd /path/to/your/laravel/project &&
+      cd /var/www/laravel-project &&
       git pull origin main &&
-      composer install --no-interaction &&
+      composer install --no-interaction --no-dev &&
       php artisan migrate --force &&
       php artisan config:cache &&
       php artisan route:cache &&
       php artisan view:cache &&
-      chown -R www-data:www-data /path/to/your/laravel/project &&
-      chmod -R 775 /path/to/your/laravel/project/storage &&
-      chmod -R 775 /path/to/your/laravel/project/bootstrap/cache
-        "
+      chown -R www-data:www-data /var/www/laravel-project &&
+      chmod -R 775 /var/www/laravel-project/storage &&
+      chmod -R 775 /var/www/laravel-project/bootstrap/cache
+      "
   only:
     - main
