@@ -40,6 +40,7 @@ before_script:
   - cp .env.testing .env
   # Generate application key
   - php artisan key:generate
+  - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=new_live', 'root', 'root'); exit(0); } catch (PDOException \$e) { exit(1); }" && break || sleep 5; done
   # Run migrations and seeders if needed
   - php artisan migrate --force
   # Optional: if you have seeders
