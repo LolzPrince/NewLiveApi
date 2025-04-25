@@ -1,5 +1,9 @@
 image: docker:27.5.1
 
+variables:
+  DOCKER_HOST: "unix:///var/run/docker.sock"  # вместо tcp://docker:2375
+  COMPOSE_BAKE: "false"  # отключаем новую фичу bake
+
 stages:
   - build
   - test
