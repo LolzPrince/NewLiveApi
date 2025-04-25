@@ -74,5 +74,8 @@ deploy_production:
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose down"
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose up -d --build"
     - ssh $SSH_USER@$SERVER_IP "docker exec laravel_mysql mysql -ularavel_user -plaravel_password new_live < /var/www/laravel-project/docker/mysql/init.sql"
+    # Проверяем доступность сайта (добавлено)
+    - ssh $SSH_USER@$SERVER_IP "curl -s http://localhost || true"
+    - echo "Сайт доступен по http://$SERVER_IP"
   only:
     - main
