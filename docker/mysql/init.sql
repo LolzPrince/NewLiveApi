@@ -5631,7 +5631,7 @@ INSERT INTO `role_permissions` (`id`, `role_id`, `permission_id`) VALUES
 
 CREATE TABLE `status_announcements` (
                                         `id` int NOT NULL,
-                                        `name` varchar(20) COLLATE utf8mb4_general_ci NOT NULL,
+                                        `name` varchar(25) COLLATE utf8mb4_general_ci NOT NULL,
                                         `code` varchar(10) COLLATE utf8mb4_general_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
