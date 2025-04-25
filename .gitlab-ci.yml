@@ -44,7 +44,7 @@ test:
 deploy:
   stage: deploy
   script:
-    - php artisan serve --host=0.0.0.0 --port=8000
+    - php artisan serve --host=89.169.2.138 --port=8000
     - echo "Deploying..."
   only:
     - main
