@@ -9,7 +9,7 @@ variables:
   MYSQL_ROOT_PASSWORD: root
   MYSQL_USER: root
   MYSQL_PASSWORD: root
-  # Laravel environment variables
+  # Laravel environment variables (will override .env.testing)
   DB_HOST: mysql
   DB_PORT: 3306
   DB_DATABASE: new_live
@@ -24,7 +24,7 @@ cache:
 before_script:
   # Install system dependencies
   - apt-get update -yqq
-  - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev mysql-client
+  - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev
   # Install PHP extensions
   - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
   # Install Xdebug for coverage
@@ -38,10 +38,10 @@ before_script:
   - cp .env.testing .env
   # Generate application key
   - php artisan key:generate
-  # Wait for MySQL to be ready (now with mysql-client installed)
-  - bash -c 'while ! mysqladmin ping -h"mysql" -u"root" -p"root" --silent; do sleep 1; echo "Waiting for MySQL..."; done'
-  # Run migrations
+  # Run migrations and seeders if needed
   - php artisan migrate --force
+  # Optional: if you have seeders
+  # - php artisan db:seed --force
 
 stages:
   - test
@@ -57,8 +57,11 @@ deploy:
   stage: deploy
   script:
     - echo "Deploying to production..."
+    # Add your deployment commands here
+    # For example:
+    # - rsync -avz --delete ./ user@server:/path/to/project
   environment:
     name: production
     url: https://your-production-url.com
   only:
-    - main
+    - main  # or your production branch name
