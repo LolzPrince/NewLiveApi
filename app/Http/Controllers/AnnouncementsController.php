@@ -188,7 +188,9 @@ class AnnouncementsController extends Controller
 
         // Создаем запись объявления
         $announcement = Announcement::create($data);
-        $announcement->icons()->attach($data['notes']);
+        if (!empty($data['notes'])) {
+            $announcement->icons()->attach($data['notes']);
+        }
 
         // Получаем код из таблицы type_announcements
         $typeAnnouncement = TypeAnnouncement::find($data['type_id']);
