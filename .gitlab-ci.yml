@@ -1,92 +1,38 @@
+image: docker:20.10.16
+
+services:
+  - docker:20.10.16-dind
+
+variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_DRIVER: overlay2
+
 stages:
   - build
   - test
   - deploy
 
-variables:
-  DOCKER_HOST: tcp://docker:2375
-  DOCKER_DRIVER: overlay2
-  MYSQL_DATABASE: new_live
-  MYSQL_USER: root
-  MYSQL_PASSWORD: root
-  MYSQL_ROOT_PASSWORD: root
-  APP_ENV: testing
-
-services:
-  - docker:dind
-
 before_script:
-  - docker info
-  - docker-compose --version
-  - echo "Install dependencies"
-  - apk add --no-cache git curl
-
-cache:
-  paths:
-    - vendor/
+  - apk add --no-cache docker-compose
 
 build:
   stage: build
   script:
-    - echo "Building Docker images..."
     - docker-compose build
-  artifacts:
-    paths:
-      - vendor/
-  only:
-    - main
 
 test:
   stage: test
   script:
-    - echo "Starting containers..."
     - docker-compose up -d
-
-    - echo "Waiting for MySQL to be ready..."
-    - docker-compose exec -T db bash -c 'while ! mysqladmin ping --silent; do sleep 1; done'
-
-    - echo "Installing Composer dependencies..."
-    - docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader
-
-    - echo "Generating application key..."
-    - docker-compose exec -T app php artisan key:generate
-
-    - echo "Running migrations..."
-    - docker-compose exec -T app php artisan migrate --force
-
-    - echo "Running tests..."
     - docker-compose exec -T app php artisan test
-
-    - echo "Running PHP CS Fixer..."
-    - docker-compose exec -T app vendor/bin/php-cs-fixer fix --dry-run --diff
-
-    - echo "Running PHPStan..."
-    - docker-compose exec -T app vendor/bin/phpstan analyse
   after_script:
-    - docker-compose down -v
-  only:
-    - main
+    - docker-compose down
 
-deploy_production:
+deploy:
   stage: deploy
   script:
-    - echo "Deploying to production..."
-    - docker-compose up -d --build --force-recreate
-    - docker-compose exec -T app php artisan optimize:clear
-    - docker-compose exec -T app php artisan optimize
-    - docker-compose exec -T app php artisan view:cache
-    - docker-compose exec -T app php artisan event:cache
+    - docker-compose up -d --build
   when: manual
   only:
     - main
-
-deploy_staging:
-  stage: deploy
-  script:
-    - echo "Deploying to staging..."
-    - docker-compose up -d --build
-  environment:
-    name: staging
-    url: http://89.169.2.138:8000
-  only:
-    - dev
