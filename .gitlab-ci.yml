@@ -29,8 +29,12 @@ test:
   stage: test
   image: php:8.3
   services:
-    - mysql:8.0
+    - name: mysql:8.0
+      alias: mysql
+      command: [--default-authentication-plugin=mysql_native_password]
   variables:
+    DB_HOST: mysql
+    DB_DATABASE: new_live_test  # Тестовая версия базы
     DB_USERNAME: root
     DB_PASSWORD: root
   before_script:
@@ -38,14 +42,16 @@ test:
     - docker-php-ext-install pdo_mysql mbstring zip gd
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
     - cp .env.example .env
+    - sed -i "s/DB_DATABASE=.*/DB_DATABASE=new_live_test/" .env
+    - sed -i "s/DB_USERNAME=.*/DB_USERNAME=root/" .env
+    - sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=root/" .env
     - composer install
     - php artisan key:generate
-    - php artisan config:clear
-    - php artisan config:cache
   script:
-    - php artisan migrate:fresh --env=testing
-    - php artisan db:seed --env=testing
-    - php vendor/bin/phpunit --coverage-text --colors=never
+    - |
+      mysql -h mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS new_live_test;"
+      mysql -h mysql -uroot -proot new_live_test < docker/mysql/init.sql
+    - php vendor/bin/phpunit
 
 deploy_production:
   stage: deploy
@@ -62,9 +68,9 @@ deploy_production:
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && git pull origin master"
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose down"
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose up -d --build"
-    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose exec app php artisan migrate --force"
+    - ssh $SSH_USER@$SERVER_IP "docker exec laravel_mysql mysql -ularavel_user -plaravel_password new_live < /var/www/laravel-project/docker/mysql/init.sql"
   only:
-    - main
+    - master
 
 deploy_staging:
   stage: deploy

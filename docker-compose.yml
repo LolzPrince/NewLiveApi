@@ -18,9 +18,9 @@ services:
             - DB_CONNECTION=mysql
             - DB_HOST=mysql
             - DB_PORT=3306
-            - DB_DATABASE=laravel
-            - DB_USERNAME=laravel_user
-            - DB_PASSWORD=laravel_password
+            - DB_DATABASE=new_live
+            - DB_USERNAME=root
+            - DB_PASSWORD=root
         depends_on:
             - mysql
         networks:
@@ -33,10 +33,10 @@ services:
         container_name: laravel_mysql
         restart: unless-stopped
         environment:
-            MYSQL_DATABASE: laravel
-            MYSQL_USER: laravel_user
-            MYSQL_PASSWORD: laravel_password
-            MYSQL_ROOT_PASSWORD: root_password
+            MYSQL_DATABASE: new_live
+            MYSQL_USER: root
+            MYSQL_PASSWORD: root
+            MYSQL_ROOT_PASSWORD: root
         volumes:
             - mysql_data:/var/lib/mysql
             - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
