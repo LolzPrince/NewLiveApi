@@ -1,13 +1,5 @@
 image: docker:20.10.16
 
-services:
-  - docker:20.10.16-dind
-
-variables:
-  DOCKER_HOST: tcp://docker:2375
-  DOCKER_TLS_CERTDIR: ""
-  DOCKER_DRIVER: overlay2
-
 stages:
   - build
   - test
@@ -25,9 +17,10 @@ test:
   stage: test
   script:
     - docker-compose up -d
-    # Устанавливаем зависимости перед тестами
-    - docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader
-    # Запускаем тесты
+    - sleep 15  # Ожидаем готовности БД
+    - docker-compose exec -T app composer install
+    - docker-compose exec -T app php artisan key:generate
+    - docker-compose exec -T app php artisan migrate --force
     - docker-compose exec -T app php artisan test
   after_script:
     - docker-compose down
@@ -36,6 +29,7 @@ deploy:
   stage: deploy
   script:
     - docker-compose up -d --build
+    - docker-compose exec -T app php artisan migrate --force
   when: manual
   only:
     - main

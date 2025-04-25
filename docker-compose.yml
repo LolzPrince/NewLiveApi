@@ -1,68 +1,33 @@
 version: '3.8'
 
 services:
-    # PHP Service
     app:
         build:
             context: .
-            dockerfile: Dockerfile
+            dockerfile: docker/Dockerfile
         container_name: laravel_app
         restart: unless-stopped
-        tty: true
-        environment:
-            SERVICE_NAME: app
-            SERVICE_TAGS: dev
-        working_dir: /var/www
+        ports:
+            - "80:80"
         volumes:
-            - ./:/var/www
-            - ./php/conf.d/local.ini:/usr/local/etc/php/conf.d/local.ini
-        networks:
-            - laravel-network
+            - .:/var/www
+            - ./docker/nginx/default.conf:/etc/nginx/sites-available/default
+            - ./docker/php/php.ini:/usr/local/etc/php/conf.d/custom.ini
         depends_on:
             - db
 
-    # Nginx Service
-    webserver:
-        image: nginx:alpine
-        container_name: laravel_webserver
-        restart: unless-stopped
-        tty: true
-        ports:
-            - "80:80"
-            - "443:443"
-        volumes:
-            - ./:/var/www
-            - ./nginx/conf.d:/etc/nginx/conf.d
-        networks:
-            - laravel-network
-        depends_on:
-            - app
-
-    # MySQL Service
     db:
         image: mysql:5.7
         container_name: laravel_db
         restart: unless-stopped
-        tty: true
-        ports:
-            - "3306:3306"
+        environment:
+            MYSQL_ROOT_PASSWORD: root
+            MYSQL_DATABASE: new_live
+            MYSQL_USER: root
+            MYSQL_PASSWORD: root
         volumes:
             - dbdata:/var/lib/mysql
-            - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
-        environment:
-            MYSQL_DATABASE: laravel
-            MYSQL_USER: laravel_user
-            MYSQL_PASSWORD: secret
-            MYSQL_ROOT_PASSWORD: root
-        networks:
-            - laravel-network
+            - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
 
-# Docker Networks
-networks:
-    laravel-network:
-        driver: bridge
-
-# Volumes
 volumes:
     dbdata:
-        driver: local
