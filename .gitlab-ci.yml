@@ -5,7 +5,7 @@ services:
     alias: mysql
 
 variables:
-  # Настройки MySQL контейнера
+  # Настройки MySQL
   MYSQL_ROOT_PASSWORD: root
   MYSQL_DATABASE: new_live
   MYSQL_USER: root
@@ -27,7 +27,7 @@ cache:
 before_script:
   # Установка системных зависимостей
   - apt-get update -yqq
-  - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev mysql-client
+  - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev default-mysql-client
 
   # Установка PHP расширений
   - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
@@ -44,7 +44,7 @@ before_script:
   # Генерация ключа приложения
   - php artisan key:generate
 
-  # Ожидание готовности MySQL
+  # Ожидание готовности MySQL (с коррекцией переменных)
   - for i in {1..10}; do php -r "try { new PDO('mysql:host=mysql;dbname=$MYSQL_DATABASE', '$MYSQL_USER', '$MYSQL_PASSWORD'); exit(0); } catch (PDOException \$e) { sleep(5); }" && break || sleep 5; done
 
   # Импорт SQL дампа
