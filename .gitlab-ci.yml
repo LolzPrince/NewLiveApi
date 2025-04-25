@@ -1,4 +1,4 @@
-image: docker:20.10.16
+image: docker:27.5.1
 
 stages:
   - build
