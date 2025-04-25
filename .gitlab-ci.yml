@@ -62,21 +62,23 @@ deploy_production:
   stage: deploy
   image: ubuntu:latest
   when: manual
-  before_script:
-    - 'which ssh-agent || (apt-get update -y && apt-get install openssh-client -y)'
-    - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
-    - mkdir -p ~/.ssh
-    - chmod 700 ~/.ssh
-    - ssh-keyscan $SERVER_IP >> ~/.ssh/known_hosts
-    - chmod 644 ~/.ssh/known_hosts
-  script:
-    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && git pull origin main"
-    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose down"
-    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose up -d --build"
-    - ssh $SSH_USER@$SERVER_IP "docker exec laravel_mysql mysql -ularavel_user -plaravel_password new_live < /var/www/laravel-project/docker/mysql/init.sql"
-    # Проверяем доступность сайта (добавлено)
-    - ssh $SSH_USER@$SERVER_IP "curl -s http://localhost || true"
-    - echo "Сайт доступен по http://$SERVER_IP"
+  environment:
+    name: production
+    url: http://89.169.2.138
+    script:
+      - echo "Deploying to server..."
+      - apt-get update && apt-get install -y sshpass
+      - sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP "
+        cd /path/to/your/laravel/project &&
+        git pull origin main &&
+        composer install --no-interaction &&
+        php artisan migrate --force &&
+        php artisan config:cache &&
+        php artisan route:cache &&
+        php artisan view:cache &&
+        chown -R www-data:www-data /path/to/your/laravel/project &&
+        chmod -R 775 /path/to/your/laravel/project/storage &&
+        chmod -R 775 /path/to/your/laravel/project/bootstrap/cache
+        "
   only:
     - main
