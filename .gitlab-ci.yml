@@ -5,17 +5,14 @@ services:
     alias: mysql
 
 variables:
-  # Корректные настройки MySQL контейнера
   MYSQL_ROOT_PASSWORD: root
   MYSQL_DATABASE: new_live
-  # Убраны MYSQL_USER и MYSQL_PASSWORD для root
 
-  # Настройки Laravel
   DB_CONNECTION: mysql
   DB_HOST: mysql
   DB_PORT: 3306
   DB_DATABASE: new_live
-  DB_USERNAME: root  # Это для Laravel, не путать с настройками контейнера
+  DB_USERNAME: root
   DB_PASSWORD: root
 
 cache:
@@ -24,25 +21,14 @@ cache:
     - .env
 
 before_script:
-  # Установка зависимостей
   - apt-get update -yqq
   - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev default-mysql-client
-
-  # Установка PHP расширений
   - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
-
-  # Composer
   - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   - composer install --prefer-dist --no-interaction
-
-  # Настройка окружения
   - cp .env.testing .env
   - php artisan key:generate
-
-  # Ожидание MySQL (с таймаутом)
   - for i in {1..15}; do mysql -h mysql -u root -proot -e "SELECT 1" &>/dev/null && break || sleep 2; done
-
-  # Импорт дампа
   - mysql -h mysql -u root -proot new_live < database/migrations/dump.sql
   - php artisan config:clear
 
@@ -58,7 +44,7 @@ test:
 deploy:
   stage: deploy
   script:
-    - php artisan serve
+    - php artisan serve --host=0.0.0.0 --port=8000
     - echo "Deploying..."
   only:
     - main
