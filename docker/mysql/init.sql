@@ -1056,7 +1056,10 @@ INSERT INTO `announcements` (`id`, `animal_id`, `gender`, `description`, `addres
                                                                                                                                                                               (1108, 8, 'female', 'Ищем собаку для частного дома с участком', 'Ростовская обл., Западный р-н, хутор dolor, ул. Харитонов Street, д. 86', '55.713606,37.607393', '2024-09-02', 5, 50, 2, '2025-04-17 11:02:22', '2025-04-17 08:02:22'),
                                                                                                                                                                               (1109, 8, NULL, 'Ищем собаку для частного дома с участком', 'Балашиха, Марков Street ул., д. 99', '56.287231,44.012568', '2025-01-04', 5, 54, 3, '2025-03-26 21:02:22', '2025-03-26 18:02:22'),
                                                                                                                                                                               (1110, 6, NULL, 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam auctor, nisl eget ultricies tincidunt, nisl nisl aliquam nisl, eget ultricies nisl nisl eget nisl. Nullam auctor, nisl eget ultricies tincidunt, nisl nisl aliquam nisl, eget ultricies nisl nisl eget nisl. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam auctor, nisl eget ultricies tincidunt, nisl nisl aliquam nisl, eget ultricies nisl nisl eget nisl. Nullam auctor, nisl eget ultricies tincidunt, nisl nisl aliquam nisl, eget ultricies nisl nisl eget nisl. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam auctor, nisl eget ultricies tincidunt, nisl nisl aliquam nisl, eget ultricies nisl nisl eget nisl. Nullam auctor, nisl eget ultricies tincidunt, nisl nisl aliquam nisl, eget ultricies nisl nisl eget nisl. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam auctor, nisl eget ultricies tincidunt, nisl nisl aliquam nisl, eget ultricies nisl nisl eget nisl. Nullam au', 'Удмуртская Респ, Завьяловский р-н, село Люкшудья', '56.965579,53.012172', '2025-04-24', 4, 34, 2, '2025-04-24 22:05:18', '2025-04-24 19:05:18'),
-                                                                                                                                                                              (1113, 6, NULL, 'gfsdgfsdfgsd gfsdfg', 'Удмуртская Респ, Завьяловский р-н, село Люкшудья', '56.965579,53.012172', '2025-04-24', 3, 34, 2, '2025-04-24 22:22:11', '2025-04-24 19:22:11');
+                                                                                                                                                                              (1113, 6, NULL, 'gfsdgfsdfgsd gfsdfg', 'Удмуртская Респ, Завьяловский р-н, село Люкшудья', '56.965579,53.012172', '2025-04-24', 3, 34, 2, '2025-04-24 22:22:11', '2025-04-24 19:22:11'),
+                                                                                                                                                                              (1114, 8, NULL, 'ergregsreg', 'Удмуртская Респ, Завьяловский р-н, село Люкшудья', '56.965579,53.012172', '2025-04-25', 4, 34, 2, '2025-04-25 10:01:07', '2025-04-25 07:01:07'),
+                                                                                                                                                                              (1115, 8, NULL, 'ergregsreg', 'Удмуртская Респ, Завьяловский р-н, село Люкшудья', '56.965579,53.012172', '2025-04-25', 4, 34, 2, '2025-04-25 10:03:25', '2025-04-25 07:03:25'),
+                                                                                                                                                                              (1116, 8, NULL, 'ergregsreg', 'Удмуртская Респ, Завьяловский р-н, село Люкшудья', '56.965579,53.012172', '2025-04-25', 4, 34, 2, '2025-04-25 10:04:31', '2025-04-25 07:04:31');
 
 -- --------------------------------------------------------
 
@@ -2409,7 +2412,7 @@ INSERT INTO `announcement_icons` (`announcement_id`, `icon_id`) VALUES
 
 CREATE TABLE `comments` (
                             `id` int NOT NULL,
-                            `comment` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+                            `comment` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
                             `rate` enum('0','1','2','3','4','5') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '0',
                             `date` date NOT NULL,
                             `user_id` int NOT NULL,
@@ -2457,7 +2460,7 @@ CREATE TABLE `icons` (
                          `id` int NOT NULL,
                          `icon_name` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
                          `icon_description` text COLLATE utf8mb4_general_ci,
-                         `icon_symbol` varchar(10) COLLATE utf8mb4_general_ci DEFAULT NULL
+                         `icon_symbol` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -5524,7 +5527,8 @@ INSERT INTO `images` (`id`, `ads_id`, `path`, `code`) VALUES
                                                           (3057, 1113, '/storage/announcements/found/found_1113_UWEhQ.jpg', 'IMG_1113_0_4nG'),
                                                           (3058, 1113, '/storage/announcements/found/found_1113_q9Q9Y.jpg', 'IMG_1113_1_o7E'),
                                                           (3059, 1113, '/storage/announcements/found/found_1113_ZfDq1.jpg', 'IMG_1113_2_2f5'),
-                                                          (3060, 1113, '/storage/announcements/found/found_1113_Xgres.jpg', 'IMG_1113_3_PTP');
+                                                          (3060, 1113, '/storage/announcements/found/found_1113_Xgres.jpg', 'IMG_1113_3_PTP'),
+                                                          (3061, 1116, '/storage/announcements/giveaway/giveaway_1116_MVvye.jpg', 'IMG_1116_0_Y9L');
 
 -- --------------------------------------------------------
 
@@ -5694,10 +5698,9 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `name`, `phone`, `email`, `password`, `role_id`, `token`, `created_at`, `updated_at`, `verification_code`, `verification_code_sent_at`, `email_verified`, `email_verified_at`, `verification_attempts`, `verification_expires_at`) VALUES
-                                                                                                                                                                                                                                                                  (30, 'Николай', '9199064246', 'matem9629@gmail.com', '$2y$10$fBEychkFhRekblqg8X8Fnu71mtFQmvfIxyzJGVAsxqQcnVz71f6QG', 9, '2YgmijSJQeMqQTIeaWQ9hmmfNo2', '2025-04-20 11:06:02', '2025-04-20 15:51:00', NULL, '2025-04-20 11:06:02', 1, '2025-04-20 11:06:31', 0, '2025-04-21 11:06:02'),
                                                                                                                                                                                                                                                                   (32, 'Максим Семенов', '9438551929', 'maksim.semenov1@example.com', '$2y$10$QmUEvtlWVfx.SI./FYlYCuS0qTJCsQpBgIk26HSUyarjFqi2vu/D6', 9, 'Bg5NrHr7pKhzQmmWJ7inL6ZIkgA', '2024-08-19 11:58:55', '2025-04-22 17:52:30', 'KdxnEH', '2025-04-20 11:58:55', 1, '2025-04-20 11:58:55', 0, NULL),
                                                                                                                                                                                                                                                                   (33, 'Вадим Иванов', '9214187840', 'vadim.ivanov2@example.com', '$2y$10$fnklzNe/VYP9emfhveD4AOJHdfGGH18fh1wIUF6cYF8HpkwB7TQha', 9, '8JI0YrICwsMknkeQ64VzPFmJxUu', '2024-05-13 11:58:55', '2025-04-20 14:58:55', 'rpfWJ8', '2025-04-20 11:58:55', 1, '2025-04-20 11:58:55', 0, NULL),
-                                                                                                                                                                                                                                                                  (34, 'Павел Попов', '9119254849', 'pavel.popov3@example.com', '$2y$10$BSob6LLfSJGM.CLaIDbjeO001XDu6zhCVRaP7vZknKZYCGYs9zcWW', 9, '8VUG6OefkuBES3AakGlJZ6gZCjT', '2024-10-17 11:58:56', '2025-04-24 22:34:57', 'RSaAgi', '2025-04-20 11:58:56', 1, '2025-04-20 11:58:56', 0, NULL),
+                                                                                                                                                                                                                                                                  (34, 'Павел Попов', '9119254849', 'pavel.popov3@example.com', '$2y$10$BSob6LLfSJGM.CLaIDbjeO001XDu6zhCVRaP7vZknKZYCGYs9zcWW', 9, 'zQotaEpOe7iwRCRE9SYAUxknvag', '2024-10-17 11:58:56', '2025-04-25 13:12:52', 'RSaAgi', '2025-04-20 11:58:56', 1, '2025-04-20 11:58:56', 0, NULL),
                                                                                                                                                                                                                                                                   (35, 'Алексей Павлов', '9666440947', 'aleksei.pavlov4@example.com', '$2y$10$9qVhDrk9lKIobkSeRLlqYeVrBsCDtX.c7CR9oAJGOb2Kc1h7O/X36', 9, '5nEodLXR5PBoT2dgIt8ihqlCVCb', '2024-04-21 11:58:56', '2025-04-20 14:58:56', '7QjUuy', '2025-04-20 11:58:56', 1, '2025-04-20 11:58:56', 0, NULL),
                                                                                                                                                                                                                                                                   (36, 'Тимур Семенов', '9767859172', 'timur.semenov5@example.com', '$2y$10$wfUwNGAs3xP09tMm6tGNW.DZRQ4c3X3SMl7pesHYmHmJVCOoPwvwi', 9, 'q1azG2fLcgKRxUEblHseFLXuIWB', '2024-06-26 11:58:56', '2025-04-20 14:58:56', 'DsEC0F', '2025-04-20 11:58:56', 1, '2025-04-20 11:58:56', 0, NULL),
                                                                                                                                                                                                                                                                   (37, 'Игорь Новиков', '9572123842', 'igor.novikov6@example.com', '$2y$10$TtUtv7NIkN3JvJ8llvquROJOunZMd5uo.Sp4W9riIYMNkTyu13wYa', 9, 'pv3O56xwySJlPOaUgJBKJwjgWQD', '2024-07-26 11:58:56', '2025-04-20 14:58:56', '1grrXY', '2025-04-20 11:58:56', 1, '2025-04-20 11:58:56', 0, NULL),
@@ -5734,7 +5737,8 @@ INSERT INTO `users` (`id`, `name`, `phone`, `email`, `password`, `role_id`, `tok
                                                                                                                                                                                                                                                                   (68, 'Алексей Иванов', '9096740831', 'aleksei.ivanov37@example.com', '$2y$10$f8ua8tGK1KxQJFMh9tZtTeP.cudErWHYjlcjKqyKtQcO68CYb0IsS', 9, 'TLb6MUmZLIaY0t4WnNx6CDaYd5Y', '2024-08-27 11:58:59', '2025-04-20 14:58:59', 'I2oCta', '2025-04-20 11:58:59', 1, '2025-04-20 11:58:59', 0, NULL),
                                                                                                                                                                                                                                                                   (69, 'Евгений Новиков', '9259677275', 'evgenii.novikov38@example.com', '$2y$10$husUMyZNFebehooKED8.a.YVCgP01lv9rcurftUDBeHuWYEImNqDC', 9, 'hF1d8jRQNVRgWPeIuGHHFcR4aEB', '2025-04-15 11:59:00', '2025-04-20 14:59:00', '0T5rP2', '2025-04-20 11:59:00', 1, '2025-04-20 11:59:00', 0, NULL),
                                                                                                                                                                                                                                                                   (70, 'Иван Семенов', '9466050008', 'ivan.semenov39@example.com', '$2y$10$lgb14qHdbFw4ISPlPKiVZuiG0/o5Ify3x39j3mpMn.c1cqlCrRM5i', 9, 'BIx4BoGOL6Cg3XAy8keb3nSnUpG', '2024-04-27 11:59:00', '2025-04-20 14:59:00', 'vPtdsc', '2025-04-20 11:59:00', 1, '2025-04-20 11:59:00', 0, NULL),
-                                                                                                                                                                                                                                                                  (71, 'Василий Степанов', '9681059179', 'vasilii.stepanov40@example.com', '$2y$10$BkVpcdwsFiRDpGSgisv.FOP3oToR2lUwnA3TO7DFruXxtPXcKsecG', 9, '0CSTpiWnfrcPBJSUdm6kCYW4e1H', '2025-02-15 11:59:00', '2025-04-20 14:59:00', '9U2cGK', '2025-04-20 11:59:00', 1, '2025-04-20 11:59:00', 0, NULL);
+                                                                                                                                                                                                                                                                  (71, 'Василий Степанов', '9681059179', 'vasilii.stepanov40@example.com', '$2y$10$BkVpcdwsFiRDpGSgisv.FOP3oToR2lUwnA3TO7DFruXxtPXcKsecG', 9, '0CSTpiWnfrcPBJSUdm6kCYW4e1H', '2025-02-15 11:59:00', '2025-04-20 14:59:00', '9U2cGK', '2025-04-20 11:59:00', 1, '2025-04-20 11:59:00', 0, NULL),
+                                                                                                                                                                                                                                                                  (72, 'Николай', '9226826609', 'matem9629@fasfdsfasdf.com', '$2y$10$uPBEQd1/aUGUWqxzsHa8reVOv0dLMQSCgAeIyAd4kceWStrf7XYAi', 9, 'o3OCrfqPMlDTYrq2s9a3cxDvF2o', '2025-04-25 09:48:38', '2025-04-25 12:48:38', 'j0prFn', '2025-04-25 09:48:38', 0, NULL, 0, '2025-04-26 09:48:38');
 
 --
 -- Индексы сохранённых таблиц
@@ -5851,7 +5855,7 @@ ALTER TABLE `animals`
 -- AUTO_INCREMENT для таблицы `announcements`
 --
 ALTER TABLE `announcements`
-    MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1114;
+    MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1117;
 
 --
 -- AUTO_INCREMENT для таблицы `comments`
@@ -5869,7 +5873,7 @@ ALTER TABLE `icons`
 -- AUTO_INCREMENT для таблицы `images`
 --
 ALTER TABLE `images`
-    MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3061;
+    MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3062;
 
 --
 -- AUTO_INCREMENT для таблицы `permissions`
@@ -5905,7 +5909,7 @@ ALTER TABLE `type_announcements`
 -- AUTO_INCREMENT для таблицы `users`
 --
 ALTER TABLE `users`
-    MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=72;
+    MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=75;
 
 --
 -- Ограничения внешнего ключа сохраненных таблиц
