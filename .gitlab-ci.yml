@@ -71,7 +71,7 @@ deploy_production:
     - sshpass -p gMF5Cg173s_Ym2 ssh -o StrictHostKeyChecking=no root@89.169.2.138 "
       mkdir -p /var/www/my-laravel-app &&
       cd /var/www/my-laravel-app &&
-      [ -d .git ] || git clone https://your-git-repo-url.git . &&
+      [ -d .git ] || https://gitlab.com/dark-coffee-milk/newliveapi.git . &&
       git pull origin main &&
       composer install --no-interaction --no-dev &&
       php artisan migrate --force &&
