@@ -23,8 +23,7 @@ build:
   script:
     - docker build -t laravel-app -f docker/Dockerfile .
   only:
-    - master
-    - develop
+    - main
 
 test:
   stage: test
@@ -65,7 +64,7 @@ deploy_production:
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose up -d --build"
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose exec app php artisan migrate --force"
   only:
-    - master
+    - main
 
 deploy_staging:
   stage: deploy
@@ -83,4 +82,4 @@ deploy_staging:
     - ssh $SSH_USER_STAGING@$SERVER_IP_STAGING "cd /var/www/laravel-project && docker-compose down"
     - ssh $SSH_USER_STAGING@$SERVER_IP_STAGING "cd /var/www/laravel-project && docker-compose up -d --build"
   only:
-    - develop
+    - main
