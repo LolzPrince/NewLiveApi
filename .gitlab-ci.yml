@@ -1,50 +1,92 @@
-image: php:8.3
-
-services:
-  - name: mysql:8.2
-    alias: mysql
+stages:
+  - build
+  - test
+  - deploy
 
 variables:
-  MYSQL_ROOT_PASSWORD: root
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_DRIVER: overlay2
   MYSQL_DATABASE: new_live
+  MYSQL_USER: root
+  MYSQL_PASSWORD: root
+  MYSQL_ROOT_PASSWORD: root
+  APP_ENV: testing
 
-  DB_CONNECTION: mysql
-  DB_HOST: mysql
-  DB_PORT: 3306
-  DB_DATABASE: new_live
-  DB_USERNAME: root
-  DB_PASSWORD: root
+services:
+  - docker:dind
+
+before_script:
+  - docker info
+  - docker-compose --version
+  - echo "Install dependencies"
+  - apk add --no-cache git curl
 
 cache:
   paths:
     - vendor/
-    - .env
 
-before_script:
-  - apt-get update -yqq
-  - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev default-mysql-client
-  - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
-  - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-  - composer install --prefer-dist --no-interaction
-  - cp .env.testing .env
-  - php artisan key:generate
-  - for i in {1..15}; do mysql -h mysql -u root -proot -e "SELECT 1" &>/dev/null && break || sleep 2; done
-  - mysql -h mysql -u root -proot new_live < database/migrations/dump.sql
-  - php artisan config:clear
-
-stages:
-  - test
-  - deploy
+build:
+  stage: build
+  script:
+    - echo "Building Docker images..."
+    - docker-compose build
+  artifacts:
+    paths:
+      - vendor/
+  only:
+    - main
 
 test:
   stage: test
   script:
-    - php artisan test
+    - echo "Starting containers..."
+    - docker-compose up -d
 
-deploy:
-  stage: deploy
-  script:
-    - php artisan serve --host=89.169.2.138 --port=8000
-    - echo "Deploying..."
+    - echo "Waiting for MySQL to be ready..."
+    - docker-compose exec -T db bash -c 'while ! mysqladmin ping --silent; do sleep 1; done'
+
+    - echo "Installing Composer dependencies..."
+    - docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader
+
+    - echo "Generating application key..."
+    - docker-compose exec -T app php artisan key:generate
+
+    - echo "Running migrations..."
+    - docker-compose exec -T app php artisan migrate --force
+
+    - echo "Running tests..."
+    - docker-compose exec -T app php artisan test
+
+    - echo "Running PHP CS Fixer..."
+    - docker-compose exec -T app vendor/bin/php-cs-fixer fix --dry-run --diff
+
+    - echo "Running PHPStan..."
+    - docker-compose exec -T app vendor/bin/phpstan analyse
+  after_script:
+    - docker-compose down -v
   only:
     - main
+
+deploy_production:
+  stage: deploy
+  script:
+    - echo "Deploying to production..."
+    - docker-compose up -d --build --force-recreate
+    - docker-compose exec -T app php artisan optimize:clear
+    - docker-compose exec -T app php artisan optimize
+    - docker-compose exec -T app php artisan view:cache
+    - docker-compose exec -T app php artisan event:cache
+  when: manual
+  only:
+    - main
+
+deploy_staging:
+  stage: deploy
+  script:
+    - echo "Deploying to staging..."
+    - docker-compose up -d --build
+  environment:
+    name: staging
+    url: http://89.169.2.138:8000
+  only:
+    - dev
