@@ -31,14 +31,14 @@ test:
   services:
     - name: mysql:8.0
       alias: mysql
-      command: [--default-authentication-plugin=mysql_native_password]
   variables:
     DB_HOST: mysql
-    DB_DATABASE: new_live_test  # Тестовая версия базы
+    DB_DATABASE: new_live_test
     DB_USERNAME: root
     DB_PASSWORD: root
   before_script:
-    - apt-get update && apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev
+    # Устанавливаем зависимости + MySQL клиент
+    - apt-get update && apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev default-mysql-client
     - docker-php-ext-install pdo_mysql mbstring zip gd
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
     - cp .env.example .env
@@ -48,9 +48,14 @@ test:
     - composer install
     - php artisan key:generate
   script:
-    - |
-      mysql -h mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS new_live_test;"
-      mysql -h mysql -uroot -proot new_live_test < docker/mysql/init.sql
+    # Ждем пока MySQL будет готов принимать подключения
+    - for i in {1..10}; do mysql -h mysql -uroot -proot -e "SELECT 1" && break || sleep 5; done
+    # Создаем тестовую БД и загружаем дамп
+    - mysql -h mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS new_live_test;"
+    - mysql -h mysql -uroot -proot new_live_test < docker/mysql/init.sql
+    # Запускаем тесты
+    - php artisan config:clear
+    - php artisan config:cache
     - php vendor/bin/phpunit
 
 deploy_production:
@@ -70,7 +75,7 @@ deploy_production:
     - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose up -d --build"
     - ssh $SSH_USER@$SERVER_IP "docker exec laravel_mysql mysql -ularavel_user -plaravel_password new_live < /var/www/laravel-project/docker/mysql/init.sql"
   only:
-    - master
+    - main
 
 deploy_staging:
   stage: deploy
