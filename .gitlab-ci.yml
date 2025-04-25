@@ -2,18 +2,20 @@ image: php:8.3
 
 services:
   - name: mysql:8.2
-    alias: mysql # Важно: используем alias для корректного разрешения имени хоста
+    alias: mysql
 
 variables:
+  # Корректные настройки MySQL контейнера
   MYSQL_ROOT_PASSWORD: root
   MYSQL_DATABASE: new_live
-  MYSQL_USER: root
-  MYSQL_PASSWORD: root
+  # Убраны MYSQL_USER и MYSQL_PASSWORD для root
+
+  # Настройки Laravel
   DB_CONNECTION: mysql
   DB_HOST: mysql
   DB_PORT: 3306
   DB_DATABASE: new_live
-  DB_USERNAME: root
+  DB_USERNAME: root  # Это для Laravel, не путать с настройками контейнера
   DB_PASSWORD: root
 
 cache:
@@ -22,20 +24,26 @@ cache:
     - .env
 
 before_script:
+  # Установка зависимостей
   - apt-get update -yqq
   - apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev libcurl4-openssl-dev default-mysql-client
+
+  # Установка PHP расширений
   - docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl bcmath gd
+
+  # Composer
   - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   - composer install --prefer-dist --no-interaction
+
+  # Настройка окружения
   - cp .env.testing .env
   - php artisan key:generate
 
-  # Исправленное ожидание MySQL с раскрытием переменных и использованием alias
-  - for i in {1..10}; do mysql -h mysql -u "$MYSQL_USER" -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1" && break; sleep 5; done
+  # Ожидание MySQL (с таймаутом)
+  - for i in {1..15}; do mysql -h mysql -u root -proot -e "SELECT 1" &>/dev/null && break || sleep 2; done
 
-  # Исправленный импорт SQL дампа с использованием alias
-  - mysql -h mysql -u "$MYSQL_USER" -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < database/migrations/dump.sql
-
+  # Импорт дампа
+  - mysql -h mysql -u root -proot new_live < database/migrations/dump.sql
   - php artisan config:clear
 
 stages:
@@ -45,13 +53,11 @@ stages:
 test:
   stage: test
   script:
-    - php artisan test --coverage-text --colors=never
+    - php artisan test
 
 deploy:
   stage: deploy
   script:
-    - echo "Deploying to production..."
-  environment:
-    name: production
+    - echo "Deploying..."
   only:
     - main
