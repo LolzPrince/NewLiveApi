@@ -1,60 +1,48 @@
-# Этап сборки
-FROM php:8.3-fpm as builder
+# Используем официальный образ PHP 8.3 с FPM
+FROM php:8.3-fpm
 
-# Установка зависимостей и очистка кэша
+# Устанавливаем системные зависимости
 RUN apt-get update && apt-get install -y \
+    git \
+    curl \
     libpng-dev \
-    libjpeg-dev \
-    libfreetype-dev \
-    libzip-dev \
     libonig-dev \
     libxml2-dev \
     zip \
     unzip \
-    git \
-    curl \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+    libzip-dev \
+    nginx \
+    supervisor
 
-# Настройка PHP
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg
-RUN docker-php-ext-install pdo_mysql mbstring zip exif gd
+# Очищаем кеш apt
+RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Установка Composer
-RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+# Устанавливаем расширения PHP
+RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip
 
-# Создание пользователя
-RUN groupadd -g 1000 appuser && useradd -u 1000 -g appuser -m appuser
-USER appuser
+# Устанавливаем Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Этап выполнения
-FROM php:8.3-fpm
-
-# Копируем только нужные файлы из builder
-COPY --from=builder /usr/local/etc/php /usr/local/etc/php
-COPY --from=builder /usr/local/bin/composer /usr/local/bin/composer
-COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
-
-# Установка только runtime зависимостей
-RUN apt-get update && apt-get install -y \
-    libpng20 \
-    libjpeg62-turbo \
-    libfreetype6 \
-    libzip4 \
-    libonig5 \
-    libxml2 \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# Копирование конфигов
+# Копируем конфиги
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY docker/supervisor.conf /etc/supervisor/conf.d/supervisor.conf
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/custom.ini
 
-# Создание пользователя
-RUN groupadd -g 1000 appuser && useradd -u 1000 -g appuser -m appuser
-USER appuser
-
-# Рабочая директория
+# Создаем рабочую директорию
 WORKDIR /var/www
 
-# Точка входа
-CMD ["php-fpm"]
+# Копируем файлы Laravel (кроме указанных в .dockerignore)
+COPY . .
+
+# Устанавливаем зависимости Laravel
+RUN composer install --no-dev --optimize-autoloader
+
+# Устанавливаем права
+RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
+RUN chmod -R 775 /var/www/storage /var/www/bootstrap/cache
+
+# Запускаем скрипт при старте контейнера
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisor.conf"]
+
+# Открываем порты
+EXPOSE 80

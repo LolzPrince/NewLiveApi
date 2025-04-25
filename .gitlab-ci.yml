@@ -1,53 +1,86 @@
-image: docker:24.0
-
-variables:
-  DOCKER_HOST: "unix:///var/run/docker.sock"
-  COMPOSE_BAKE: "false"
-  DOCKER_TLS_CERTDIR: ""
-  COMPOSE_PROJECT_NAME: "ci_${CI_PROJECT_ID}_${CI_PIPELINE_IID}"
-
 stages:
   - build
   - test
   - deploy
 
-before_script:
-  - apk add --no-cache docker-compose curl
+variables:
+  DOCKER_DRIVER: overlay2
+  MYSQL_DATABASE: laravel_test
+  MYSQL_ROOT_PASSWORD: root
+  DB_HOST: mysql
+
+# Кеширование зависимостей Composer
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - vendor/
 
 build:
   stage: build
+  image: docker:latest
+  services:
+    - docker:dind
   script:
-    - docker-compose build
-  artifacts:
-    paths:
-      - vendor/
+    - docker build -t laravel-app -f docker/Dockerfile .
+  only:
+    - master
+    - develop
 
 test:
   stage: test
+  image: php:8.3
+  services:
+    - mysql:8.0
+  variables:
+    DB_USERNAME: root
+    DB_PASSWORD: root
+  before_script:
+    - apt-get update && apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev
+    - docker-php-ext-install pdo_mysql mbstring zip gd
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - cp .env.example .env
+    - composer install
+    - php artisan key:generate
+    - php artisan config:clear
+    - php artisan config:cache
   script:
-    - docker-compose up -d
-    # Проверяем готовность БД вместо sleep
-    - |
-      for i in {1..10}; do
-        docker-compose exec -T db mysqladmin ping -h localhost && break || sleep 5
-      done
-    - docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader
-    - docker-compose exec -T app php artisan key:generate
-    - docker-compose exec -T app php artisan migrate --force --no-interaction
-    - docker-compose exec -T app php artisan test --stop-on-failure
-  after_script:
-    - docker-compose down -v
-  dependencies:
-    - build
+    - php artisan migrate:fresh --env=testing
+    - php artisan db:seed --env=testing
+    - php vendor/bin/phpunit --coverage-text --colors=never
 
-deploy:
+deploy_production:
   stage: deploy
+  image: ubuntu:latest
+  before_script:
+    - 'which ssh-agent || (apt-get update -y && apt-get install openssh-client -y)'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - ssh-keyscan $SERVER_IP >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
   script:
-    - docker-compose up -d --build
-    - docker-compose exec -T app php artisan migrate --force --no-interaction
-    - docker-compose exec -T app php artisan optimize:clear
-  when: manual
+    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && git pull origin master"
+    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose down"
+    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose up -d --build"
+    - ssh $SSH_USER@$SERVER_IP "cd /var/www/laravel-project && docker-compose exec app php artisan migrate --force"
   only:
-    - main
-  dependencies:
-    - test
+    - master
+
+deploy_staging:
+  stage: deploy
+  image: ubuntu:latest
+  before_script:
+    - 'which ssh-agent || (apt-get update -y && apt-get install openssh-client -y)'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY_STAGING" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - ssh-keyscan $SERVER_IP_STAGING >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+  script:
+    - ssh $SSH_USER_STAGING@$SERVER_IP_STAGING "cd /var/www/laravel-project && git pull origin develop"
+    - ssh $SSH_USER_STAGING@$SERVER_IP_STAGING "cd /var/www/laravel-project && docker-compose down"
+    - ssh $SSH_USER_STAGING@$SERVER_IP_STAGING "cd /var/www/laravel-project && docker-compose up -d --build"
+  only:
+    - develop
