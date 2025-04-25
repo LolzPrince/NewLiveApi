@@ -65,20 +65,20 @@ deploy_production:
   environment:
     name: production
     url: http://89.169.2.138
-    script:
-      - echo "Deploying to server..."
-      - apt-get update && apt-get install -y sshpass
-      - sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP "
-        cd /path/to/your/laravel/project &&
-        git pull origin main &&
-        composer install --no-interaction &&
-        php artisan migrate --force &&
-        php artisan config:cache &&
-        php artisan route:cache &&
-        php artisan view:cache &&
-        chown -R www-data:www-data /path/to/your/laravel/project &&
-        chmod -R 775 /path/to/your/laravel/project/storage &&
-        chmod -R 775 /path/to/your/laravel/project/bootstrap/cache
+  script:
+    - echo "Deploying to server..."
+    - apt-get update && apt-get install -y sshpass
+    - sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP "
+      cd /path/to/your/laravel/project &&
+      git pull origin main &&
+      composer install --no-interaction &&
+      php artisan migrate --force &&
+      php artisan config:cache &&
+      php artisan route:cache &&
+      php artisan view:cache &&
+      chown -R www-data:www-data /path/to/your/laravel/project &&
+      chmod -R 775 /path/to/your/laravel/project/storage &&
+      chmod -R 775 /path/to/your/laravel/project/bootstrap/cache
         "
   only:
     - main
