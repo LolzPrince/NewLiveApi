@@ -2,6 +2,8 @@ image: php:8.3
 
 services:
   - mysql:8.2
+  - name: mysql
+    alias: mysql
 
 variables:
   # MySQL service variables
@@ -62,6 +64,6 @@ deploy:
     # - rsync -avz --delete ./ user@server:/path/to/project
   environment:
     name: production
-    url: https://your-production-url.com
+    url: https://89.169.2.138
   only:
     - main  # or your production branch name
