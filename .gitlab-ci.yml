@@ -25,6 +25,9 @@ test:
   stage: test
   script:
     - docker-compose up -d
+    # Устанавливаем зависимости перед тестами
+    - docker-compose exec -T app composer install --no-interaction --prefer-dist --optimize-autoloader
+    # Запускаем тесты
     - docker-compose exec -T app php artisan test
   after_script:
     - docker-compose down
