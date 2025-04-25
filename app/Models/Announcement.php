@@ -51,4 +51,8 @@ class Announcement extends Model
     {
         return $this->hasMany(AnnouncementIcon::class, 'announcement_id');
     }
+    public function icons()
+    {
+        return $this->belongsToMany(Icon::class, 'announcement_icons', 'announcement_id', 'icon_id');
+    }
 }

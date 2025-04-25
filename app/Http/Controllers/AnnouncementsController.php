@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Models\AnnouncementIcon;
 use App\Models\Image;
 use App\Models\TypeAnnouncement;
 use App\Models\User;
@@ -170,16 +171,16 @@ class AnnouncementsController extends Controller
     function add(Request $request) {
         $validate = Validator::make($request->all(), [
             "animal_id" => 'required|exists:animals,id',
-            "description" => 'required|string|max:255',
-            'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048', // Проверка на изображение и ограничение размера до 2MB
-            'images' => 'max:5', // Ограничение количества файлов до 5
+            "description" => 'required|string|max:1000',
+            'images.*' => 'image|mimes:jpeg,png,jpg|max:2048', // Проверка на изображение и ограничение размера до 2MB
+            'images' => 'required|max:5', // Ограничение количества файлов до 5
             "address" => 'required|string',
             "date" => 'required|date',
+            "notes.*"=>'exists:icons,id',
             "type_id" => 'required|exists:type_announcements,id', // Убедитесь, что type_id передан
         ]);
-
         if ($validate->fails()) {
-            return response($validate->errors(), 204);
+            return response()->json(["error"=>["errors"=>$validate->errors()]], 400);
         }
 
         $data = $request->all();
@@ -187,6 +188,7 @@ class AnnouncementsController extends Controller
 
         // Создаем запись объявления
         $announcement = Announcement::create($data);
+        $announcement->icons()->attach($data['notes']);
 
         // Получаем код из таблицы type_announcements
         $typeAnnouncement = TypeAnnouncement::find($data['type_id']);
@@ -201,7 +203,7 @@ class AnnouncementsController extends Controller
                 $filename = "{$code}_{$announcement->id}_{$randomString}." . $image->getClientOriginalExtension();
                 // Сохраняем изображение в storage и получаем путь
                 $path = $image->storeAs("announcements/{$code}", $filename, 'public'); // Папка с кодом
-                Image::create(['ads_id'=>$announcement->id, 'path'=>"/".$path, 'code'=>"IMG_{$announcement->id}_{$key}_" . Str::random(3)]);
+                Image::create(['ads_id'=>$announcement->id, 'path'=>"/storage/".$path, 'code'=>"IMG_{$announcement->id}_{$key}_" . Str::random(3)]);
             }
 
         }
