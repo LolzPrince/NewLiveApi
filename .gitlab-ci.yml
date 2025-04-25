@@ -61,6 +61,7 @@ test:
 deploy_production:
   stage: deploy
   image: ubuntu:latest
+  when: manual
   before_script:
     - 'which ssh-agent || (apt-get update -y && apt-get install openssh-client -y)'
     - eval $(ssh-agent -s)
