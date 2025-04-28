@@ -24,7 +24,6 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 # Копируем конфиги
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY docker/php/php.ini /usr/local/etc/php/conf.d/custom.ini
 
 # Создаем рабочую директорию
 WORKDIR /var/www
