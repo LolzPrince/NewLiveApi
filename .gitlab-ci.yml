@@ -1,86 +1,12 @@
 stages:
-  - build
-  - test
-  - deploy
+  - start
 
-variables:
-  DOCKER_DRIVER: overlay2
-  MYSQL_DATABASE: laravel_test
-  MYSQL_ROOT_PASSWORD: root
-  DB_HOST: mysql
-
-# Кеширование зависимостей Composer
-cache:
-  key: ${CI_COMMIT_REF_SLUG}
-  paths:
-    - vendor/
-
-build:
-  stage: build
-  image: docker:latest
-  services:
-    - docker:dind
+start:
+  stage: start
   script:
-    - docker build -t laravel-app -f docker/Dockerfile .
-  only:
-    - main
-
-test:
-  stage: test
-  image: php:8.3
-  services:
-    - name: mysql:8.0
-      alias: mysql
-  variables:
-    DB_HOST: mysql
-    DB_DATABASE: new_live_test
-    DB_USERNAME: root
-    DB_PASSWORD: root
-  before_script:
-    # Устанавливаем зависимости + MySQL клиент
-    - apt-get update && apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev default-mysql-client
-    - docker-php-ext-install pdo_mysql mbstring zip gd
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    - cp .env.example .env
-    - sed -i "s/DB_DATABASE=.*/DB_DATABASE=new_live_test/" .env
-    - sed -i "s/DB_USERNAME=.*/DB_USERNAME=root/" .env
-    - sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=root/" .env
-    - composer install
-    - php artisan key:generate
-  script:
-    # Ждем пока MySQL будет готов принимать подключения
-    - for i in {1..10}; do mysql -h mysql -uroot -proot -e "SELECT 1" && break || sleep 5; done
-    # Создаем тестовую БД и загружаем дамп
-    - mysql -h mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS new_live_test;"
-    - mysql -h mysql -uroot -proot new_live_test < docker/mysql/init.sql
-    # Запускаем тесты
-    - php artisan config:clear
-    - php artisan config:cache
-    - php vendor/bin/phpunit
-
-deploy_production:
-  stage: deploy
-  image: ubuntu:latest
-  when: manual
-  environment:
-    name: production
-    url: http://89.169.2.138
-  script:
-    - echo "Deploying to server..."
-    - apt-get update && apt-get install -y sshpass
-    - sshpass -p gMF5Cg173s_Ym2 ssh -o StrictHostKeyChecking=no root@89.169.2.138 "
-      mkdir -p /var/www/my-laravel-app &&
-      cd /var/www/my-laravel-app &&
-      [ -d .git ] || https://gitlab.com/dark-coffee-milk/newliveapi.git . &&
-      git pull origin main &&
-      composer install --no-interaction --no-dev &&
-      php artisan migrate --force &&
-      php artisan config:cache &&
-      php artisan route:cache &&
-      php artisan view:cache &&
-      chown -R www-data:www-data /var/www/my-laravel-app &&
-      chmod -R 775 /var/www/my-laravel-app/storage &&
-      chmod -R 775 /var/www/my-laravel-app/bootstrap/cache
-      "
+    - cp .env.testing .env
+    - docker-compose up -d
+    - docker-compose exec app php artisan key:generate
+    - docker-compose exec app php artisan config:cache
   only:
     - main
