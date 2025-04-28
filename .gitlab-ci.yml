@@ -3,6 +3,7 @@ stages:
 
 start:
   stage: start
+  image: docker/compose
   script:
     - cp .env.testing .env
     - docker-compose up -d
