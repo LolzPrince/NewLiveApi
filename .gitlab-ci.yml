@@ -22,6 +22,10 @@ build:
     - docker:dind
   script:
     - docker build -t laravel-app -f docker/Dockerfile .
+    - docker save laravel-app > laravel-app.tar
+  artifacts:
+    paths:
+      - laravel-app.tar
   only:
     - main
 
@@ -64,16 +68,10 @@ deploy_production:
   services:
     - docker:dind
   when: manual
-  variables:
-    DOCKER_HOST: tcp://docker:2375
   script:
-    - echo "Deploying Laravel application with Nginx..."
-    # Pull the built image (if not already present)
-    - docker pull laravel-app || true
-    # Run the container in one command without line breaks
+    - docker load < laravel-app.tar
+    - docker stop laravel-app || true
+    - docker rm laravel-app || true
     - docker run -d --name laravel-app -p 80:80 laravel-app
-    # Verify container is running
-    - docker ps | grep laravel-app
-    - echo "Application deployed successfully!"
   only:
     - main
