@@ -75,8 +75,6 @@ deploy_production:
     - docker run -d \
       --name laravel-app \
       -p 80:80 \
-      -v /path/to/your/env:/var/www/.env \
-      -v /path/to/your/storage:/var/www/storage \
       laravel-app
     # Проверяем, что контейнер запустился
     - docker ps -a | grep laravel-app
