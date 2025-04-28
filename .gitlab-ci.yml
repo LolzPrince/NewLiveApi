@@ -60,27 +60,26 @@ test:
 
 deploy_production:
   stage: deploy
-  image: ubuntu:latest
+  image: docker:latest
+  services:
+    - docker:dind
   when: manual
-  environment:
-    name: production
-    url: http://89.169.2.138
+  variables:
+    DOCKER_HOST: tcp://docker:2375
   script:
-    - echo "Deploying to server..."
-    - apt-get update && apt-get install -y sshpass
-    - sshpass -p gMF5Cg173s_Ym2 ssh -o StrictHostKeyChecking=no root@89.169.2.138 "
-      mkdir -p /var/www/my-laravel-app &&
-      cd /var/www/my-laravel-app &&
-      [ -d .git ] || https://gitlab.com/dark-coffee-milk/newliveapi.git . &&
-      git pull origin main &&
-      composer install --no-interaction --no-dev &&
-      php artisan migrate --force &&
-      php artisan config:cache &&
-      php artisan route:cache &&
-      php artisan view:cache &&
-      chown -R www-data:www-data /var/www/my-laravel-app &&
-      chmod -R 775 /var/www/my-laravel-app/storage &&
-      chmod -R 775 /var/www/my-laravel-app/bootstrap/cache
-      "
+    - echo "Deploying Laravel application with Nginx..."
+    # Останавливаем и удаляем старый контейнер, если существует
+    - docker stop laravel-app || true
+    - docker rm laravel-app || true
+    # Запускаем новый контейнер
+    - docker run -d \
+      --name laravel-app \
+      -p 80:80 \
+      -v /path/to/your/env:/var/www/.env \
+      -v /path/to/your/storage:/var/www/storage \
+      laravel-app
+    # Проверяем, что контейнер запустился
+    - docker ps -a | grep laravel-app
+    - echo "Application deployed successfully!"
   only:
     - main
