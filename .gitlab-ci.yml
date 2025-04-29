@@ -45,8 +45,8 @@ production:
   stage: production
   before_script:
     # Устанавливаем Nginx и PHP-FPM, если их нет
-    - command -v nginx >/dev/null 2>&1 || { echo "Установка Nginx..."; sudo apt-get update -y && sudo apt-get install -y nginx; }
-    - command -v php-fpm8.2 >/dev/null 2>&1 || { echo "Установка PHP-FPM 8.2..."; sudo apt-get install -y php8.2-fpm; }
+    - command -v nginx >/dev/null 2>&1 || { echo "Установка Nginx..."; apt-get update -y && apt-get install -y nginx; }
+    - command -v php-fpm8.2 >/dev/null 2>&1 || { echo "Установка PHP-FPM 8.2..."; apt-get install -y php8.2-fpm; }
 
   script:
     - echo "Deploying to production..."
