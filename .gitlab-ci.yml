@@ -43,6 +43,11 @@ test:
 
 production:
   stage: production
+  before_script:
+    # Устанавливаем Nginx и PHP-FPM, если их нет
+    - command -v nginx >/dev/null 2>&1 || { echo "Установка Nginx..."; sudo apt-get update -y && sudo apt-get install -y nginx; }
+    - command -v php-fpm8.2 >/dev/null 2>&1 || { echo "Установка PHP-FPM 8.2..."; sudo apt-get install -y php8.2-fpm; }
+
   script:
     - echo "Deploying to production..."
     - rm -rf /var/www/laravel
@@ -51,26 +56,23 @@ production:
     - chown -R www-data:www-data /var/www/laravel
     - chmod -R 755 /var/www/laravel
 
-    # Проверяем/создаем директории Nginx (если нужно)
-    - mkdir -p /etc/nginx/sites-available
-    - mkdir -p /etc/nginx/sites-enabled
+    # Копируем конфиг Nginx (предполагаем, что он в корне проекта)
+    - sudo cp nginx.conf /etc/nginx/sites-available/laravel.conf
+    - sudo ln -sf /etc/nginx/sites-available/laravel.conf /etc/nginx/sites-enabled/
 
-    # Копируем nginx.conf (из корня проекта)
-    - cp nginx.conf /etc/nginx/sites-available/laravel.conf
-    - ln -sf /etc/nginx/sites-available/laravel.conf /etc/nginx/sites-enabled/
+    # Проверяем конфигурацию (используем `which` для надежности)
+    - sudo $(which nginx) -t
 
-    # Проверяем конфигурацию (используем полный путь к nginx)
-    - /usr/sbin/nginx -t
-
-    # Перезапускаем Nginx (используем полный путь)
-    - pkill nginx || true  # Игнорируем ошибку, если nginx не запущен
+    # Перезапускаем Nginx (корректный способ без systemctl)
+    - sudo pkill nginx || true  # Останавливаем, если запущен
     - sleep 2
-    - /usr/sbin/nginx
+    - sudo $(which nginx)      # Запускаем снова
 
-    # Перезапускаем PHP-FPM (используем полный путь)
-    - pkill php-fpm8.2 || true
+    # Перезапускаем PHP-FPM
+    - sudo pkill php-fpm8.2 || true
     - sleep 2
-    - /usr/sbin/php-fpm8.2
+    - sudo $(which php-fpm8.2)
+
   when: manual
   only:
     - main
