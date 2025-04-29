@@ -66,12 +66,12 @@ production:
     # Перезапускаем Nginx (корректный способ без systemctl)
     - pkill nginx || true  # Останавливаем, если запущен
     - sleep 2
-    - $(which nginx)      # Запускаем снова
+    - nginx    # Запускаем снова
 
     # Перезапускаем PHP-FPM
     - pkill php-fpm8.2 || true
     - sleep 2
-    - $(which php-fpm8.2)
+    - nginx
 
   when: manual
   only:
