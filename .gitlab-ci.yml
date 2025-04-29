@@ -51,15 +51,25 @@ production:
     - chown -R www-data:www-data /var/www/laravel
     - chmod -R 755 /var/www/laravel
 
-    # Копируем nginx конфиг и перезапускаем nginx без systemctl
-    - cp /var/www/laravel/nginx.conf /etc/nginx/sites-available/laravel
-    - ln -sf /etc/nginx/sites-available/laravel /etc/nginx/sites-enabled/
-    - nginx -t  # Проверяем конфигурацию
-    - pkill -f nginx & sleep 2  # Останавливаем nginx
-    - nginx  # Запускаем nginx
+    # Проверяем, существует ли директория /etc/nginx/sites-available, если нет — создаем
+    - mkdir -p /etc/nginx/sites-available
+    - mkdir -p /etc/nginx/sites-enabled
 
-    # Перезапускаем PHP-FPM без systemctl
-    - pkill -f php-fpm & sleep 2
+    # Копируем nginx.conf (предполагая, что он лежит в корне проекта)
+    - cp nginx.conf /etc/nginx/sites-available/laravel.conf
+
+    # Создаем симлинк (если нужно) и проверяем конфигурацию
+    - ln -sf /etc/nginx/sites-available/laravel.conf /etc/nginx/sites-enabled/
+    - nginx -t
+
+    # Перезапускаем nginx (без systemctl)
+    - if pgrep nginx; then pkill nginx; fi
+    - sleep 2
+    - nginx
+
+    # Перезапускаем PHP-FPM (без systemctl)
+    - if pgrep php-fpm8.2; then pkill php-fpm8.2; fi
+    - sleep 2
     - php-fpm8.2
   when: manual
   only:
