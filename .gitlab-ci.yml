@@ -57,21 +57,21 @@ production:
     - chmod -R 755 /var/www/laravel
 
     # Копируем конфиг Nginx (предполагаем, что он в корне проекта)
-    - sudo cp nginx.conf /etc/nginx/sites-available/laravel.conf
-    - sudo ln -sf /etc/nginx/sites-available/laravel.conf /etc/nginx/sites-enabled/
+    - cp nginx.conf /etc/nginx/sites-available/laravel.conf
+    - ln -sf /etc/nginx/sites-available/laravel.conf /etc/nginx/sites-enabled/
 
     # Проверяем конфигурацию (используем `which` для надежности)
-    - sudo $(which nginx) -t
+    - $(which nginx) -t
 
     # Перезапускаем Nginx (корректный способ без systemctl)
-    - sudo pkill nginx || true  # Останавливаем, если запущен
+    - pkill nginx || true  # Останавливаем, если запущен
     - sleep 2
-    - sudo $(which nginx)      # Запускаем снова
+    - $(which nginx)      # Запускаем снова
 
     # Перезапускаем PHP-FPM
-    - sudo pkill php-fpm8.2 || true
+    - pkill php-fpm8.2 || true
     - sleep 2
-    - sudo $(which php-fpm8.2)
+    - $(which php-fpm8.2)
 
   when: manual
   only:
