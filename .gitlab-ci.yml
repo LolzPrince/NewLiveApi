@@ -13,7 +13,7 @@ variables:
 
 before_script:
   - apt update -y
-  - apt install -y php8.2 php8.2-mysql php8.2-mbstring php8.2-xml php8.2-dom php8.2-curl php8.2-zip
+  - apt install -y php8.2 php8.2-mysql php8.2-mbstring php8.2-xml
   - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
   - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
   - php -r "unlink('composer-setup.php');"
@@ -21,7 +21,7 @@ before_script:
 build:
   stage: build
   script:
-    - composer install --no-dev --no-interaction --optimize-autoloader
+    - composer install -o --no-dev --no-interaction --optimize-autoloader
     - cp .env.example .env
     - php artisan key:generate
     - php artisan config:clear
@@ -35,12 +35,8 @@ build:
 
 test:
   stage: test
-  before_script:
-    - composer require --dev phpunit/phpunit
   script:
-    - php artisan config:clear
-    - php artisan cache:clear
-    - ./vendor/bin/phpunit --coverage-text --colors=never
+    - php artisan test
   needs: ["build"]
   only:
     - main
