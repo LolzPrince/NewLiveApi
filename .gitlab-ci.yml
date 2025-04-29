@@ -36,7 +36,7 @@ build:
 test:
   stage: test
   script:
-    - php artisan test
+    - ./vendor/bin/phpunit
   needs: ["build"]
   only:
     - main
