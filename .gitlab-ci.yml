@@ -36,6 +36,7 @@ build:
 test:
   stage: test
   script:
+    - composer require nunomaduro/collision
     - php artisan test
   needs: ["build"]
   only:
