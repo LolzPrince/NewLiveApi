@@ -71,7 +71,7 @@ production:
     # Перезапускаем PHP-FPM
     - pkill php-fpm8.2 || true
     - sleep 2
-    - nginx
+    - php-fpm8.2
 
   when: manual
   only:
