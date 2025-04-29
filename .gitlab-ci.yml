@@ -1,77 +1,57 @@
 stages:
   - build
   - test
-  - deploy
+  - production
 
 variables:
-  DOCKER_DRIVER: overlay2
-  MYSQL_DATABASE: laravel_test
-  MYSQL_ROOT_PASSWORD: root
-  DB_HOST: mysql
+  APP_ENV: production
+  DB_CONNECTION: mysql
+  DB_HOST: localhost
+  DB_DATABASE: new_live
+  DB_USERNAME: root
+  DB_PASSWORD: root
 
-# Кеширование зависимостей Composer
-cache:
-  key: ${CI_COMMIT_REF_SLUG}
-  paths:
-    - vendor/
+before_script:
+  - apt update -y
+  - apt install -y php8.2 php8.2-mysql php8.2-mbstring php8.2-xml
+  - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+  - php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+  - php -r "unlink('composer-setup.php');"
 
 build:
   stage: build
-  image: docker:latest
-  services:
-    - docker:dind
   script:
-    - docker build -t laravel-app -f docker/Dockerfile .
-    - docker save laravel-app > laravel-app.tar
+    - composer install --no-dev --no-interaction --optimize-autoloader
+    - cp .env.example .env
+    - php artisan key:generate
+    - php artisan config:clear
+    - php artisan cache:clear
   artifacts:
     paths:
-      - laravel-app.tar
+      - vendor/
+      - .env
   only:
     - main
 
 test:
   stage: test
-  image: php:8.3
-  services:
-    - name: mysql:8.0
-      alias: mysql
-  variables:
-    DB_HOST: mysql
-    DB_DATABASE: new_live_test
-    DB_USERNAME: root
-    DB_PASSWORD: root
-  before_script:
-    # Устанавливаем зависимости + MySQL клиент
-    - apt-get update && apt-get install -y git unzip libzip-dev libpng-dev libonig-dev libxml2-dev default-mysql-client
-    - docker-php-ext-install pdo_mysql mbstring zip gd
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    - cp .env.example .env
-    - sed -i "s/DB_DATABASE=.*/DB_DATABASE=new_live_test/" .env
-    - sed -i "s/DB_USERNAME=.*/DB_USERNAME=root/" .env
-    - sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=root/" .env
-    - composer install
-    - php artisan key:generate
   script:
-    # Ждем пока MySQL будет готов принимать подключения
-    - for i in {1..10}; do mysql -h mysql -uroot -proot -e "SELECT 1" && break || sleep 5; done
-    # Создаем тестовую БД и загружаем дамп
-    - mysql -h mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS new_live_test;"
-    - mysql -h mysql -uroot -proot new_live_test < docker/mysql/init.sql
-    # Запускаем тесты
-    - php artisan config:clear
-    - php artisan config:cache
-    - php vendor/bin/phpunit
+    - php artisan test
+  needs: ["build"]
+  only:
+    - main
 
-deploy_production:
-  stage: deploy
-  image: docker:latest
-  services:
-    - docker:dind
-  when: manual
+production:
+  stage: production
   script:
-    - docker load < laravel-app.tar
-    - docker stop laravel-app || true
-    - docker rm laravel-app || true
-    - docker run -d --name laravel-app -p 80:80 laravel-app
+    - echo "Deploying to production..."
+    - rm -rf /var/www/laravel
+    - mkdir -p /var/www/laravel
+    - cp -r * /var/www/laravel/
+    - chown -R www-data:www-data /var/www/laravel
+    - chmod -R 755 /var/www/laravel
+    - systemctl restart php8.2-fpm
+    - systemctl restart nginx
+  when: manual
   only:
     - main
