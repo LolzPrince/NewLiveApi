@@ -81,7 +81,7 @@ class AnnouncementsController extends Controller
         $count = $request->get('count');
 
         // Базовый запрос с условиями
-        $query = Announcement::where('status_id', 1)
+        $query = Announcement::where('status_id', '1')
             ->when($address, function ($query, $address) {
                 return $query->where('address', 'LIKE', '%' . $address . '%');
             })
@@ -97,10 +97,8 @@ class AnnouncementsController extends Controller
             ->when($type_id, function ($query, $type_id) {
                 return $query->where('type_id', $type_id);
             });
-
         // Клонируем запрос для подсчета общего количества
         $countQuery = clone $query;
-
         // Получаем результаты с пагинацией
         $announcements = $query
             ->when($search, function ($query, $search) {
@@ -140,7 +138,6 @@ class AnnouncementsController extends Controller
 
                 return $item;
             });
-
         // Получаем общее количество
         $totalCount = $countQuery->count();
 
