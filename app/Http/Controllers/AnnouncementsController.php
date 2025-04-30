@@ -140,7 +140,6 @@ class AnnouncementsController extends Controller
             });
         // Получаем общее количество
         $totalCount = $countQuery->count();
-
         return response([
             'ann' => $announcements,
             'count' => $totalCount
