@@ -19,7 +19,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    'allowed_origins' => ['*', 'https://dark-coffee-milk-newlive-57af.twc1.net'],
 
     'allowed_origins_patterns' => ['*'],
 
