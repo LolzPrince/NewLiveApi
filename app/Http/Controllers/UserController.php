@@ -163,7 +163,8 @@ class UserController extends Controller
             $user->save();
             return response(['token' => $token, 'user_id' => $user->id]);
         }
-        return response()->json(['message' => 'Неверный номер телефона или пароль'], 401);
+        return response()->json(['message' => 'Неверный номер телефона или пароль',
+            "error"=>["errors"=>['password_error'=>'Неверный номер телефона или пароль']]], 401);
     }
     function getUser(Request $request){
         $user = User::where('token', $request->get('token'))->first();
