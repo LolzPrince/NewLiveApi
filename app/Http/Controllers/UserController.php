@@ -16,52 +16,63 @@ class UserController extends Controller
 {
     public function register(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
+        $validated = $request->validate(
+            ['name' => 'required|string|max:255',
             'email' => 'required|email|unique:users',
             'phone' => 'required|digits:10|unique:users',
             'password' => 'required|string|min:8|confirmed',
-            'checked' => 'required'
-        ]);
+            'checked' => 'required']);
 
         // Проверяем существование пользователя
         $user = User::where('email', $validated['email'])->first();
 
         if ($user) {
-            // Если пользователь уже существует и email верифицирован
-            if ($user->email_verified) {
-                return response()->json(['error' => 'Пользователь с таким email уже существует'], 422);
+            // Если пользователь не подтвердил email
+            if (!$user->email_verified) {
+                // Проверяем, не истек ли срок действия предыдущего кода
+                if ($user->verification_expires_at && $user->verification_expires_at->gt(now())) {
+                    return response()->json([
+                        'message' => 'На этот email уже был отправлен код подтверждения',
+                        'requires_verification' => true,
+                        'verification_token' => $this->createVerificationToken($user),
+                    ], 200);
+                }
+
+                // Обновляем данные пользователя и отправляем новый код
+                $user->update([
+                    'name' => $validated['name'],
+                    'phone' => $validated['phone'],
+                    'password' => bcrypt($validated['password']),
+                ]);
+
+                $verificationCode = $user->generateVerificationCode();
+                $this->sendVerificationCode($user, $verificationCode);
+
+                return response()->json([
+                    'message' => 'Новый код подтверждения отправлен',
+                    'requires_verification' => true,
+                    'verification_token' => $this->createVerificationToken($user),
+                ], 200);
             }
 
-            // Если пользователь существует, но email не верифицирован - обновляем данные
-            $user->update([
-                'name' => $validated['name'],
-                'phone' => $validated['phone'],
-                'password' => bcrypt($validated['password']),
-                'email_verified' => true, // Помечаем email как верифицированный
-                'email_verified_at' => now(), // Устанавливаем время верификации
-            ]);
-
-            return response()->json([
-                'message' => 'Регистрация успешно завершена',
-                'user' => $user
-            ], 200);
+            return response()->json(['error' => 'Пользователь с таким email уже существует'], 422);
         }
 
-        // Создаем нового пользователя с верифицированным email
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'password' => bcrypt($validated['password']),
-            'email_verified' => true, // Помечаем email как верифицированный
-            'email_verified_at' => now(), // Устанавливаем время верификации
-            'token' => Str::random(27),
-        ]);
+        // Создаем нового пользователя
+        $token = Str::random(27);
+        $data = $request->all(["name", "email", "phone"]);
+        $data['token'] = $token;
+        $data['password'] = Hash::make($request->get('password'));
+        $user = User::create($data);
+
+        $verificationCode = $user->generateVerificationCode();
+        $this->sendVerificationCode($user, $verificationCode);
+        $user->save();
 
         return response()->json([
-            'message' => 'Регистрация успешно завершена',
-            'user' => $user
+            'message' => 'Код подтверждения отправлен',
+            'requires_verification' => true,
+            'verification_token' => $this->createVerificationToken($user),
         ], 201);
     }
     public function verify(Request $request)
