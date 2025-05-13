@@ -181,6 +181,7 @@ class UserController extends Controller
             'reset_token' => $reset_token,
             'reset_code_sent_at' => now(),
         ]);
+        $user->save();
 
         Mail::to($user->email)->send(new VerificationCodeMail($code));
 
@@ -201,7 +202,7 @@ class UserController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if ($user->reset_token !== $request->reset_token) {
-            return response()->json(['error' => 'Неверный токен', 'data'=>['user'=>$user, 'request_data'=>$request]], 401);
+            return response()->json(['error' => 'Неверный токен', 'data'=>['user'=>$user, 'request_data'=>$request->reset_token]], 401);
         }
 
         if ($user->reset_code !== $request->code) {
