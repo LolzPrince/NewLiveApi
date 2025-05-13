@@ -23,7 +23,10 @@ class User extends Model
         'verification_code_sent_at',
         'email_verified',
         'email_verified_at',
-        'verification_attempts'
+        'verification_attempts',
+        'reset_token',
+        'reset_code',
+        'reset_code_sent_at'
     ];
 
     public $timestamps = true;
