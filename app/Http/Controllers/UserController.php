@@ -240,6 +240,7 @@ class UserController extends Controller
             'access_token' => null,
         ]);
         $user->save();
+        dd($user);
         return response()->json(['message' => 'Пароль успешно изменен']);
     }
     function getUser(Request $request){
