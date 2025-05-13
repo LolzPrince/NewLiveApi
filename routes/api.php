@@ -28,7 +28,7 @@ Route::middleware('auth:api')->group(function () {
 });
 // api.php
 Route::prefix('password')->group(function() {
-    Route::post('/reset-request', 'UserController@requestPasswordReset');
-    Route::post('/reset-verify', 'UserController@verifyCode');
-    Route::post('/reset', 'UserController@resetPassword');
+    Route::post('/reset-request', [UserController::class, "requestPasswordReset"]);
+    Route::post('/reset-verify', [UserController::class, "verifyCode"]);
+    Route::post('/reset', [UserController::class, "resetPassword"]);
 });
