@@ -282,20 +282,17 @@ class UserController extends Controller
         return response()->json(['message' => 'Пароль успешно изменен']);
     }
 
+    // В бэкенде измените методы:
     protected function createPasswordResetToken(User $user): string
     {
         $plainToken = Str::random(64);
-        $hashedToken = hash('sha256', $user->id . $user->email . $plainToken . config('app.key'));
-
-        $user->update(['password_reset_token_plain' => $plainToken]);
-
-        return $hashedToken;
+        $user->update(['password_reset_token' => hash('sha256', $plainToken)]);
+        return $plainToken; // Отправляем клиенту исходный токен
     }
 
     protected function validatePasswordResetToken(User $user, string $token): bool
     {
-        $expectedToken = hash('sha256', $user->id . $user->email . $user->password_reset_token_plain . config('app.key'));
-        return hash_equals($expectedToken, $token);
+        return hash_equals($user->password_reset_token, hash('sha256', $token));
     }
     function getUser(Request $request){
         $user = User::where('token', $request->get('token'))->first();
