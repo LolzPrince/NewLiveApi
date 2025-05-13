@@ -26,3 +26,8 @@ Route::middleware('auth:api')->group(function () {
     Route::post("/announcements_add", [AnnouncementsController::class, "add"]);
     Route::post("/announcements_edit", [AnnouncementsController::class, "edit_ann"]);
 });
+Route::prefix('password')->group(function () {
+    Route::post('/forgot', [UserController::class, 'requestPasswordReset']);
+    Route::post('/verify', [UserController::class, 'verifyPasswordResetCode']);
+    Route::post('/reset', [UserController::class, 'resetPassword']);
+});
