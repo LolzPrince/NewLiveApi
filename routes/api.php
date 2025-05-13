@@ -27,15 +27,15 @@ Route::middleware('auth:api')->group(function () {
     Route::post("/announcements_edit", [AnnouncementsController::class, "edit_ann"]);
 });
 Route::prefix('password')->group(function () {
-    // Запрос на сброс пароля (отправка кода)
-    Route::post('/reset/request', [UserController::class, 'requestPasswordReset']);
+    // Запрос на сброс (отправка кода)
+    Route::post('/reset-request', [UserController::class, 'requestPasswordReset']);
 
-    // Подтверждение кода сброса
-    Route::post('/reset/verify', [UserController::class, 'verifyPasswordResetCode']);
+    // Подтверждение кода
+    Route::post('/reset-verify', [UserController::class, 'verifyPasswordResetCode']);
 
-    // Установка нового пароля
+    // Повторная отправка
+    Route::post('/reset-resend', [UserController::class, 'resendPasswordResetCode']);
+
+    // Финишный сброс
     Route::post('/reset', [UserController::class, 'resetPassword']);
-
-    // Повторная отправка кода (если нужно)
-    Route::post('/reset/resend', [UserController::class, 'resendPasswordResetCode']);
 });
