@@ -166,71 +166,55 @@ class UserController extends Controller
         return response()->json(['message' => 'Неверный номер телефона или пароль',
             "error"=>["errors"=>['password'=>['Неверный номер телефона или пароль']]]], 401);
     }
+    // UserController.php
     public function requestPasswordReset(Request $request)
     {
         $request->validate(['email' => 'required|email|exists:users']);
 
         $user = User::where('email', $request->email)->first();
 
-        $resetCode = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $plainToken = Str::random(64); // Генерируем обычный токен
+        $code = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $token = Str::random(64);
 
         $user->update([
-            'password_reset_code' => $resetCode,
-            'password_reset_code_sent_at' => now(),
-            'password_reset_attempts' => 0,
-            'password_reset_token' => $plainToken, // Сохраняем обычный токен
+            'reset_code' => $code,
+            'reset_token' => $token,
+            'reset_code_sent_at' => now(),
         ]);
 
-        Mail::to($user->email)->send(new VerificationCodeMail($resetCode));
+        Mail::to($user->email)->send(new VerificationCodeMail($code));
 
         return response()->json([
-            'message' => 'Код сброса пароля отправлен',
-            'reset_token' => $plainToken, // Отправляем обычный токен клиенту
-            'expires_in' => 900
+            'message' => 'Код отправлен на email',
+            'token' => $token,
         ]);
     }
 
-    public function verifyPasswordResetCode(Request $request)
+    public function verifyCode(Request $request)
     {
         $request->validate([
             'email' => 'required|email|exists:users',
             'code' => 'required|string|size:6',
-            'reset_token' => 'required|string',
+            'token' => 'required|string',
         ]);
 
         $user = User::where('email', $request->email)->first();
 
-        // Проверяем токен (простое сравнение строк)
-        if ($user->password_reset_token !== $request->reset_token) {
-            return response()->json(['error' => 'Неверный токен сброса'], 401);
+        if ($user->reset_token !== $request->token) {
+            return response()->json(['error' => 'Неверный токен'], 401);
         }
 
-        // Остальные проверки (попытки, срок действия и т.д.)
-        if ($user->password_reset_attempts >= 5) {
-            return response()->json(['error' => 'Слишком много попыток'], 429);
-        }
-
-        if (!hash_equals($user->password_reset_code, $request->code)) {
-            $user->increment('password_reset_attempts');
+        if ($user->reset_code !== $request->code) {
             return response()->json(['error' => 'Неверный код'], 422);
         }
 
-        if ($user->password_reset_code_sent_at->diffInMinutes(now()) > 15) {
-            return response()->json(['error' => 'Код истек'], 410);
-        }
-
-        // Генерируем новый токен для сброса пароля
+        // Генерируем токен для смены пароля
         $accessToken = Str::random(64);
-        $user->update([
-            'password_reset_access_token' => $accessToken,
-            'password_reset_access_token_expires_at' => now()->addHour(),
-        ]);
+        $user->update(['access_token' => $accessToken]);
 
         return response()->json([
             'message' => 'Код подтвержден',
-            'password_reset_token' => $accessToken,
-            'expires_in' => 3600
+            'access_token' => $accessToken,
         ]);
     }
 
@@ -239,28 +223,23 @@ class UserController extends Controller
         $request->validate([
             'email' => 'required|email|exists:users',
             'password' => 'required|string|min:8|confirmed',
-            'password_reset_token' => 'required|string',
+            'access_token' => 'required|string',
         ]);
 
         $user = User::where('email', $request->email)->first();
 
-        // Проверяем токен доступа
-        if ($user->password_reset_access_token !== $request->password_reset_token) {
+        if ($user->access_token !== $request->access_token) {
             return response()->json(['error' => 'Неверный токен'], 401);
-        }
-
-        if ($user->password_reset_access_token_expires_at < now()) {
-            return response()->json(['error' => 'Токен истек'], 410);
         }
 
         $user->update([
             'password' => Hash::make($request->password),
-            'password_reset_code' => null,
-            'password_reset_token' => null,
-            'password_reset_access_token' => null,
+            'reset_code' => null,
+            'reset_token' => null,
+            'access_token' => null,
         ]);
 
-        return response()->json(['message' => 'Пароль изменен']);
+        return response()->json(['message' => 'Пароль успешно изменен']);
     }
     function getUser(Request $request){
         $user = User::where('token', $request->get('token'))->first();
