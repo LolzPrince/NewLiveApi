@@ -201,8 +201,7 @@ class UserController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if ($user->reset_token !== $request->token) {
-            dd($user, $request);
-            return response()->json(['error' => 'Неверный токен'], 401);
+            return response()->json(['error' => 'Неверный токен', 'data'=>['user'=>$user, 'request_data'=>$request]], 401);
         }
 
         if ($user->reset_code !== $request->code) {
