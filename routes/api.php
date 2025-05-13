@@ -24,4 +24,5 @@ Route::post("/notes", [NoteController::class, "get_notes"]);
 Route::middleware('auth:api')->group(function () {
     Route::post("/announcements_main", [AnnouncementsController::class, "main_ann"]);
     Route::post("/announcements_add", [AnnouncementsController::class, "add"]);
+    Route::post("/announcements_edit", [AnnouncementsController::class, "edit_ann"]);
 });

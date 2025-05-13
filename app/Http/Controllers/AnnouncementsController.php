@@ -225,18 +225,25 @@ class AnnouncementsController extends Controller
     function get_types(Request $request){
         return response()->json(TypeAnnouncement::all());
     }
-    function edit_ann(Request $request){
-        if(User::where('token', $request->bearerToken())->first()->id){
-            $ann = Announcement::find($request->get('id'));
-            if($ann){
-                $ann['date'] = $request->get('date');
-                $ann['description'] = $request->get('description');
-                $ann['address'] = $request->get('address');
-                $ann->save();
-                return response()->json($request->get('id'), 204);
-            }
+    function edit_ann(Request $request) {
+        $user = User::where('token', $request->bearerToken())->first();
+
+        if (!$user) {
+            return response()->json(['message' => 'Неверный пользователь'], 401);
+        }
+
+        $ann = Announcement::find($request->get('id'));
+
+        if (!$ann) {
             return response()->json(['message' => 'Объявление не найдено'], 404);
         }
-        return response()->json(['message' => 'Неверный пользователь'], 401);
+
+        $ann->update([
+            'date' => $request->get('date'),
+            'description' => $request->get('description'),
+            'address' => $request->get('address')
+        ]);
+
+        return response()->json(['id' => $ann->id], 200);
     }
 }
