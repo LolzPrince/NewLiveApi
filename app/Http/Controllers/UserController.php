@@ -240,8 +240,7 @@ class UserController extends Controller
             'access_token' => null,
         ]);
         $user->save();
-        dd($user);
-        return response()->json(['message' => 'Пароль успешно изменен']);
+        return response()->json(['message' => 'Пароль успешно изменен', 'data'=>$user]);
     }
     function getUser(Request $request){
         $user = User::where('token', $request->get('token'))->first();
