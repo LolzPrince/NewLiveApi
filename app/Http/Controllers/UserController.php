@@ -234,12 +234,12 @@ class UserController extends Controller
         }
 
         $user->update([
-            'password' => Hash::make($request->password),
+            'password' => Hash::make($request->get('password')),
             'reset_code' => null,
             'reset_token' => null,
             'access_token' => null,
         ]);
-
+        $user->save();
         return response()->json(['message' => 'Пароль успешно изменен']);
     }
     function getUser(Request $request){
