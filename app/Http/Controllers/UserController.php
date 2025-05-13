@@ -174,11 +174,11 @@ class UserController extends Controller
         $user = User::where('email', $request->email)->first();
 
         $code = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $token = Str::random(64);
+        $reset_token = Str::random();
 
         $user->update([
             'reset_code' => $code,
-            'reset_token' => $token,
+            'reset_token' => $reset_token,
             'reset_code_sent_at' => now(),
         ]);
 
@@ -186,7 +186,7 @@ class UserController extends Controller
 
         return response()->json([
             'message' => 'Код отправлен на email',
-            'token' => $token,
+            'reset_token' => $reset_token,
         ]);
     }
 
@@ -195,12 +195,12 @@ class UserController extends Controller
         $request->validate([
             'email' => 'required|email|exists:users',
             'code' => 'required|string|size:6',
-            'token' => 'required|string',
+            'reset_token' => 'required|string',
         ]);
 
         $user = User::where('email', $request->email)->first();
 
-        if ($user->reset_token !== $request->token) {
+        if ($user->reset_token !== $request->reset_token) {
             return response()->json(['error' => 'Неверный токен', 'data'=>['user'=>$user, 'request_data'=>$request]], 401);
         }
 
@@ -209,7 +209,7 @@ class UserController extends Controller
         }
 
         // Генерируем токен для смены пароля
-        $accessToken = Str::random(64);
+        $accessToken = Str::random();
         $user->update(['access_token' => $accessToken]);
 
         return response()->json([
