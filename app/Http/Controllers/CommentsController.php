@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Comments;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class CommentsController extends Controller
@@ -45,11 +46,11 @@ class CommentsController extends Controller
             'comment' => 'required|string',
             'rate' => 'required|numeric|min:1|max:5',
             'date' => 'required|date',
-            'user_id' => 'required|exists:users,id',
             'publish' => 'sometimes|boolean'
         ]);
-
-        $comment = Comments::create($validatedData);
+        $data = $validatedData;
+        $data['user_id'] = User::where('token', $request->bearerToken())->first()->id;
+        $comment = Comments::create($data);
 
         return response()->json([
             'message' => 'Comment added successfully',
