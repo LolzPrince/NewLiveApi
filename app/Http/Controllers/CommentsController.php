@@ -39,4 +39,21 @@ class CommentsController extends Controller
             "total" => $totalCount
         ]);
     }
+    public function store(Request $request)
+    {
+        $validatedData = $request->validate([
+            'comment' => 'required|string',
+            'rate' => 'required|numeric|min:1|max:5',
+            'date' => 'required|date',
+            'user_id' => 'required|exists:users,id',
+            'publish' => 'sometimes|boolean'
+        ]);
+
+        $comment = Comments::create($validatedData);
+
+        return response()->json([
+            'message' => 'Comment added successfully',
+            'data' => $comment
+        ], 201);
+    }
 }
