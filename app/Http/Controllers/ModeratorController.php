@@ -81,7 +81,7 @@ class ModeratorController extends Controller
             $announcement = Announcement::findOrFail($id);
 
             $announcement->status_id = $archivedStatus->id;
-            $announcement->rejection_reason = $request->input('reason', '');
+            //$announcement->rejection_reason = $request->input('reason', '');
             $announcement->save();
 
             DB::commit();
