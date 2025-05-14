@@ -26,7 +26,8 @@ class User extends Model
         'verification_attempts',
         'reset_token',
         'reset_code',
-        'reset_code_sent_at'
+        'reset_code_sent_at',
+        'access_token'
     ];
 
     public $timestamps = true;
@@ -70,6 +71,6 @@ class User extends Model
     }
     public function comments()
     {
-        return $this->hasMany(Comment::class);
+        return $this->hasMany(Comments::class);
     }
 }
