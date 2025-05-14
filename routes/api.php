@@ -26,20 +26,19 @@ Route::middleware('auth:api')->group(function () {
     Route::post("/announcements_main", [AnnouncementsController::class, "main_ann"]);
     Route::post("/announcements_add", [AnnouncementsController::class, "add"]);
     Route::post("/announcements_edit", [AnnouncementsController::class, "edit_ann"]);
+    Route::prefix('moderator')->group(function (){
+        Route::get('/announcements', [ModeratorController::class, 'getPendingAnnouncements']);
+        Route::post('/announcements/{id}/approve', [ModeratorController::class, 'approveAnnouncement']);
+        Route::post('/announcements/{id}/reject', [ModeratorController::class, 'rejectAnnouncement']);
+
+        // Роуты для работы с отзывами на модерации
+        Route::get('/reviews', [ModeratorController::class, 'getPendingReviews']);
+        Route::post('/reviews/{id}/approve', [ModeratorController::class, 'approveReview']);
+        Route::post('/reviews/{id}/reject', [ModeratorController::class, 'rejectReview']);
+    });
 });
 Route::prefix('password')->group(function() {
     Route::post('/reset-request', [UserController::class, "requestPasswordReset"]);
     Route::post('/reset-verify', [UserController::class, "verifyCode"]);
     Route::post('/reset', [UserController::class, "resetPassword"]);
-});
-Route::middleware('auth:api')->prefix('moderator')->group(function () {
-    // Роуты для работы с объявлениями на модерации
-    Route::get('/announcements', [ModeratorController::class, 'getPendingAnnouncements']);
-    Route::post('/announcements/{id}/approve', [ModeratorController::class, 'approveAnnouncement']);
-    Route::post('/announcements/{id}/reject', [ModeratorController::class, 'rejectAnnouncement']);
-
-    // Роуты для работы с отзывами на модерации
-    Route::get('/reviews', [ModeratorController::class, 'getPendingReviews']);
-    Route::post('/reviews/{id}/approve', [ModeratorController::class, 'approveReview']);
-    Route::post('/reviews/{id}/reject', [ModeratorController::class, 'rejectReview']);
 });
