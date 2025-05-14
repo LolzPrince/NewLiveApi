@@ -14,8 +14,10 @@ class CommentsController extends Controller
             'start' => 'required|integer'
         ]);
 
-        // Сначала получаем базовый запрос
-        $query = Comments::with('user:id,name');
+        // Базовый запрос с сортировкой по дате (сначала новые)
+        $query = Comments::with('user:id,name')
+            ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc'); // Дополнительная сортировка по ID для одинаковых дат
 
         // Получаем общее количество записей
         $totalCount = $query->count();
