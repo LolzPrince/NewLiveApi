@@ -241,7 +241,8 @@ class AnnouncementsController extends Controller
         $ann->update([
             'date' => $request->get('date'),
             'description' => $request->get('description'),
-            'address' => $request->get('address')
+            'address' => $request->get('address'),
+            'status_id' => 2
         ]);
 
         return response()->json(['id' => $ann->id], 200);
