@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\AnnouncementsController;
 use App\Http\Controllers\CommentsController;
+use App\Http\Controllers\ModeratorController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\UserController;
 
@@ -30,4 +31,15 @@ Route::prefix('password')->group(function() {
     Route::post('/reset-request', [UserController::class, "requestPasswordReset"]);
     Route::post('/reset-verify', [UserController::class, "verifyCode"]);
     Route::post('/reset', [UserController::class, "resetPassword"]);
+});
+Route::middleware('auth:api')->prefix('moderator')->group(function () {
+    // Роуты для работы с объявлениями на модерации
+    Route::get('/announcements', [ModeratorController::class, 'getPendingAnnouncements']);
+    Route::post('/announcements/{id}/approve', [ModeratorController::class, 'approveAnnouncement']);
+    Route::post('/announcements/{id}/reject', [ModeratorController::class, 'rejectAnnouncement']);
+
+    // Роуты для работы с отзывами на модерации
+    Route::get('/reviews', [ModeratorController::class, 'getPendingReviews']);
+    Route::post('/reviews/{id}/approve', [ModeratorController::class, 'approveReview']);
+    Route::post('/reviews/{id}/reject', [ModeratorController::class, 'rejectReview']);
 });
