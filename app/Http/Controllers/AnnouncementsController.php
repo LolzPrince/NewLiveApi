@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
@@ -72,13 +73,14 @@ class AnnouncementsController extends Controller
         return response(null);
     }
     public function search(Request $request) {
-        // Получаем параметры запроса
         $data = $request->all();
         $start = $data['start'] ?? 0;
         $count = $data['count'] ?? 12;
         $filters = $data['filters'] ?? [];
 
-        // Базовый запрос с условиями
+        // Логируем полученные фильтры для отладки
+        Log::info('Received filters:', $filters);
+
         $query = Announcement::where('status_id', '1')
             ->when($filters['address'] ?? null, function ($query, $address) {
                 return $query->where('address', 'LIKE', '%' . $address . '%');
@@ -101,22 +103,33 @@ class AnnouncementsController extends Controller
             ->when($filters['date'] ?? null, function ($query, $date) {
                 return $query->whereDate('date', $date);
             })
-            ->when($filters['location'] ?? null, function ($query, $location) {
-                $coordinates = $location['coordinates'];
-                $radius = $location['radius'] ?? 1; // в километрах
+            ->when(isset($filters['location']['coordinates']) && isset($filters['location']['radius']),
+                function ($query) use ($filters) {
+                    $location = $filters['location'];
+                    $lat = $location['coordinates'][0];
+                    $lng = $location['coordinates'][1];
+                    $radius = $location['radius'];
 
-                return $query->whereRaw("
-                ST_Distance_Sphere(
-                    point(longitude, latitude),
-                    point(?, ?)
-                ) <= ? * 1000
-            ", [$coordinates[1], $coordinates[0], $radius]);
-            });
+                    Log::info("Applying location filter - Lat: $lat, Lng: $lng, Radius: $radius km");
 
-        // Клонируем запрос для подсчета общего количества
+                    // Альтернативный вариант расчета расстояния
+                    return $query->whereRaw("
+                    (6371 * acos(
+                        cos(radians(?)) *
+                        cos(radians(latitude)) *
+                        cos(radians(longitude) - radians(?)) +
+                        sin(radians(?)) *
+                        sin(radians(latitude))
+                    ) <= ?
+                ", [$lat, $lng, $lat, $radius]);
+                });
+
+        // Логируем SQL запрос для отладки
+        Log::info('SQL Query:', ['sql' => $query->toSql(), 'bindings' => $query->getBindings()]);
+
         $countQuery = clone $query;
+        $totalCount = $countQuery->count();
 
-        // Получаем результаты с пагинацией
         $announcements = $query
             ->when($filters['search'] ?? null, function ($query, $search) {
                 return $query->orderByRaw('
@@ -135,15 +148,12 @@ class AnnouncementsController extends Controller
             ])
             ->get()
             ->map(function ($item) {
-                // Добавляем type_code к результату
                 $item->type_code = $item->typeAnnouncement->code ?? null;
                 unset($item->typeAnnouncement, $item->type_id);
 
-                // Добавляем animal_code к результату
                 $item->animal_code = $item->animal->code ?? null;
                 unset($item->animal, $item->animal_id);
 
-                // Формируем notes с иконками
                 $item->notes = $item->announcementIcons->map(function ($ai) {
                     return [
                         'icon_id' => $ai->icon->id,
@@ -155,9 +165,6 @@ class AnnouncementsController extends Controller
 
                 return $item;
             });
-
-        // Получаем общее количество
-        $totalCount = $countQuery->count();
 
         return response([
             'ann' => $announcements,
