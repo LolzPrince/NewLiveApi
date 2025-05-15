@@ -71,40 +71,57 @@ class AnnouncementsController extends Controller
     function all(Request $request){
         return response(null);
     }
-    function search(Request $request) {
+    public function search(Request $request) {
         // Получаем параметры запроса
-        $address = $request->get('address');
-        $search = $request->get('search');
-        $animal_id = $request->get('animal_id');
-        $type_id = $request->get('type_id');
-        $start = $request->get('start');
-        $count = $request->get('count');
+        $data = $request->all();
+        $start = $data['start'] ?? 0;
+        $count = $data['count'] ?? 12;
+        $filters = $data['filters'] ?? [];
 
         // Базовый запрос с условиями
         $query = Announcement::where('status_id', '1')
-            ->when($address, function ($query, $address) {
+            ->when($filters['address'] ?? null, function ($query, $address) {
                 return $query->where('address', 'LIKE', '%' . $address . '%');
             })
-            ->when($search, function ($query, $search) {
+            ->when($filters['search'] ?? null, function ($query, $search) {
                 return $query->where(function ($query) use ($search) {
                     $query->where('description', 'LIKE', '%' . $search . '%')
                         ->orWhere('address', 'LIKE', '%' . $search . '%');
                 });
             })
-            ->when($animal_id, function ($query, $animal_id) {
+            ->when($filters['animal_id'] ?? null, function ($query, $animal_id) {
                 return $query->where('animal_id', $animal_id);
             })
-            ->when($type_id, function ($query, $type_id) {
+            ->when($filters['type_id'] ?? null, function ($query, $type_id) {
                 return $query->where('type_id', $type_id);
+            })
+            ->when($filters['gender'] ?? null, function ($query, $gender) {
+                return $query->where('gender', $gender);
+            })
+            ->when($filters['date'] ?? null, function ($query, $date) {
+                return $query->whereDate('date', $date);
+            })
+            ->when($filters['location'] ?? null, function ($query, $location) {
+                $coordinates = $location['coordinates'];
+                $radius = $location['radius'] ?? 1; // в километрах
+
+                return $query->whereRaw("
+                ST_Distance_Sphere(
+                    point(longitude, latitude),
+                    point(?, ?)
+                ) <= ? * 1000
+            ", [$coordinates[1], $coordinates[0], $radius]);
             });
+
         // Клонируем запрос для подсчета общего количества
         $countQuery = clone $query;
+
         // Получаем результаты с пагинацией
         $announcements = $query
-            ->when($search, function ($query, $search) {
+            ->when($filters['search'] ?? null, function ($query, $search) {
                 return $query->orderByRaw('
-            CASE WHEN description LIKE ? THEN 1 ELSE 0 END +
-            CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC',
+                CASE WHEN description LIKE ? THEN 1 ELSE 0 END +
+                CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC',
                     [$search, $search]);
             })
             ->orderBy('date', 'desc')
@@ -114,7 +131,7 @@ class AnnouncementsController extends Controller
                 'images:ads_id,path',
                 'typeAnnouncement:id,code',
                 'animal:id,code',
-                'announcementIcons.icon:id,icon_description,icon_symbol' // Загружаем связанные иконки
+                'announcementIcons.icon:id,icon_description,icon_symbol'
             ])
             ->get()
             ->map(function ($item) {
@@ -138,8 +155,10 @@ class AnnouncementsController extends Controller
 
                 return $item;
             });
+
         // Получаем общее количество
         $totalCount = $countQuery->count();
+
         return response([
             'ann' => $announcements,
             'count' => $totalCount
