@@ -126,8 +126,8 @@ class AnnouncementsController extends Controller
 
             $query->whereNotNull('coordinates')->where(function ($q) use ($centerLat, $centerLng, $deltaLat, $deltaLng) {
                 $q->whereRaw("
-                ABS(CAST(SUBSTR(coordinates, 1, INSTR(coordinates, ',') - 1) AS REAL) - ?) <= ?
-                AND ABS(CAST(SUBSTR(coordinates, INSTR(coordinates, ',') + 1) AS REAL) - ?) <= ?
+                ABS(CAST(SUBSTR(coordinates, INSTR(coordinates, ',') + 1) AS REAL) - ?) <= ?
+                AND ABS(CAST(SUBSTR(coordinates, 1, INSTR(coordinates, ',') - 1) AS REAL) - ?) <= ?
             ", [$centerLat, $deltaLat, $centerLng, $deltaLng]);
             });
         }
