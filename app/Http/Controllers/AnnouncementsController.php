@@ -73,31 +73,18 @@ class AnnouncementsController extends Controller
         return response(null);
     }
     public function search(Request $request) {
-        // Валидация входных данных
-        $validatedData = $request->validate([
-            'start' => 'sometimes|integer|min:0',
-            'count' => 'sometimes|integer|min:1|max:100',
-            'filters' => 'sometimes|array',
-            'filters.location' => 'sometimes|array',
-            'filters.location.coordinates' => 'sometimes|array|size:2',
-            'filters.location.coordinates.*' => 'numeric',
-            'filters.location.radius' => 'sometimes|numeric|min:0.1|max:100'
-        ]);
-
         $data = $request->all();
         $start = $data['start'] ?? 0;
         $count = $data['count'] ?? 12;
         $filters = $data['filters'] ?? [];
 
-        // Базовый запрос
         $query = Announcement::where('status_id', '1');
 
-        // Фильтр по адресу
+        // Обычные фильтры (без изменений)
         if (!empty($filters['address'])) {
             $query->where('address', 'LIKE', '%' . $filters['address'] . '%');
         }
 
-        // Фильтр по поисковому запросу
         if (!empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function($q) use ($search) {
@@ -106,49 +93,44 @@ class AnnouncementsController extends Controller
             });
         }
 
-        // Фильтр по животному
         if (!empty($filters['animal_id'])) {
             $query->where('animal_id', $filters['animal_id']);
         }
 
-        // Фильтр по типу объявления
         if (!empty($filters['type_id'])) {
             $query->where('type_id', $filters['type_id']);
         }
 
-        // Фильтр по полу
         if (!empty($filters['gender'])) {
             $query->where('gender', $filters['gender']);
         }
 
-        // Фильтр по дате
         if (!empty($filters['date'])) {
             $query->whereDate('date', $filters['date']);
         }
 
-        // Фильтр по радиусу
+        // Фильтр по радиусу для SQLite
         if (!empty($filters['location']['coordinates']) && !empty($filters['location']['radius'])) {
-            $lat = (float)$filters['location']['coordinates'][0];
-            $lng = (float)$filters['location']['coordinates'][1];
+            $centerLat = (float)$filters['location']['coordinates'][0];
+            $centerLng = (float)$filters['location']['coordinates'][1];
             $radius = (float)$filters['location']['radius'];
 
+            // SQLite не поддерживает тригонометрические функции из коробки, поэтому используем упрощенный расчет
             $query->whereNotNull('coordinates')
-                ->whereRaw("(
-                  6371 * acos(
-                      cos(radians(?)) *
-                      cos(radians(CAST(SUBSTRING_INDEX(coordinates, ',', 1) AS DECIMAL(10,6)))) *
-                      cos(radians(CAST(SUBSTRING_INDEX(coordinates, ',', -1) AS DECIMAL(10,6))) - radians(?)) +
-                      sin(radians(?)) *
-                      sin(radians(CAST(SUBSTRING_INDEX(coordinates, ',', 1) AS DECIMAL(10,6))))
-                  ) <= ?",
-                    [$lat, $lng, $lat, $radius]);
+                ->where(function($q) use ($centerLat, $centerLng, $radius) {
+                    $q->whereRaw("
+                      ABS(CAST(SUBSTR(coordinates, 1, INSTR(coordinates, ',') - 1) AS REAL) - ?) <= ?
+                      AND ABS(CAST(SUBSTR(coordinates, INSTR(coordinates, ',') + 1) AS REAL) - ?) <= ?
+                  ", [
+                        $centerLat, $radius / 111.12, // 1 градус широты ≈ 111.12 км
+                        $centerLng, $radius / (111.12 * cos(rad2deg($centerLat)))
+                    ]);
+                });
         }
 
-        // Клонируем запрос для подсчета общего количества
         $countQuery = clone $query;
         $totalCount = $countQuery->count();
 
-        // Получаем результаты с пагинацией
         $announcements = $query
             ->when(!empty($filters['search']), function ($query) use ($filters) {
                 $search = $filters['search'];
@@ -168,11 +150,9 @@ class AnnouncementsController extends Controller
             ])
             ->get()
             ->map(function ($item) {
-                // Преобразуем данные для фронтенда
                 $item->type_code = $item->typeAnnouncement->code ?? null;
                 $item->animal_code = $item->animal->code ?? null;
 
-                // Формируем notes с иконками
                 $item->notes = $item->announcementIcons->map(function ($ai) {
                     return [
                         'icon_id' => $ai->icon->id,
@@ -181,15 +161,7 @@ class AnnouncementsController extends Controller
                     ];
                 });
 
-                // Удаляем ненужные данные
-                unset(
-                    $item->typeAnnouncement,
-                    $item->type_id,
-                    $item->animal,
-                    $item->animal_id,
-                    $item->announcementIcons
-                );
-
+                unset($item->typeAnnouncement, $item->type_id, $item->animal, $item->animal_id, $item->announcementIcons);
                 return $item;
             });
 
@@ -199,8 +171,7 @@ class AnnouncementsController extends Controller
             'debug' => [
                 'applied_filters' => $filters,
                 'sql_query' => $query->toSql(),
-                'sql_bindings' => $query->getBindings(),
-                'coordinates_sample' => $announcements->take(3)->pluck('coordinates')
+                'sql_bindings' => $query->getBindings()
             ]
         ]);
     }
