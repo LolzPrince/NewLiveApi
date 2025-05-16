@@ -73,71 +73,89 @@ class AnnouncementsController extends Controller
         return response(null);
     }
     public function search(Request $request) {
+        // Валидация входных данных
+        $validatedData = $request->validate([
+            'start' => 'sometimes|integer|min:0',
+            'count' => 'sometimes|integer|min:1|max:100',
+            'filters' => 'sometimes|array',
+            'filters.location' => 'sometimes|array',
+            'filters.location.coordinates' => 'sometimes|array|size:2',
+            'filters.location.coordinates.*' => 'numeric',
+            'filters.location.radius' => 'sometimes|numeric|min:0.1|max:100'
+        ]);
+
         $data = $request->all();
         $start = $data['start'] ?? 0;
         $count = $data['count'] ?? 12;
         $filters = $data['filters'] ?? [];
 
-        Log::info('Received filters:', $filters);
+        // Базовый запрос
+        $query = Announcement::where('status_id', '1');
 
-        $query = Announcement::where('status_id', '1')
-            ->when($filters['address'] ?? null, function ($query, $address) {
-                return $query->where('address', 'LIKE', '%' . $address . '%');
-            })
-            ->when($filters['search'] ?? null, function ($query, $search) {
-                return $query->where(function ($query) use ($search) {
-                    $query->where('description', 'LIKE', '%' . $search . '%')
-                        ->orWhere('address', 'LIKE', '%' . $search . '%');
-                });
-            })
-            ->when($filters['animal_id'] ?? null, function ($query, $animal_id) {
-                return $query->where('animal_id', $animal_id);
-            })
-            ->when($filters['type_id'] ?? null, function ($query, $type_id) {
-                return $query->where('type_id', $type_id);
-            })
-            ->when($filters['gender'] ?? null, function ($query, $gender) {
-                return $query->where('gender', $gender);
-            })
-            ->when($filters['date'] ?? null, function ($query, $date) {
-                return $query->whereDate('date', $date);
-            })
-            ->when(isset($filters['location']['coordinates']) && isset($filters['location']['radius']),
-                function ($query) use ($filters) {
-                    $location = $filters['location'];
-                    $lat = (float)$location['coordinates'][0];
-                    $lng = (float)$location['coordinates'][1];
-                    $radius = (float)$location['radius'];
+        // Фильтр по адресу
+        if (!empty($filters['address'])) {
+            $query->where('address', 'LIKE', '%' . $filters['address'] . '%');
+        }
 
-                    Log::info("Applying location filter - Lat: $lat, Lng: $lng, Radius: $radius km");
+        // Фильтр по поисковому запросу
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(function($q) use ($search) {
+                $q->where('description', 'LIKE', '%' . $search . '%')
+                    ->orWhere('address', 'LIKE', '%' . $search . '%');
+            });
+        }
 
-                    return $query->where(function($q) use ($lat, $lng, $radius) {
-                        $q->whereNotNull('coordinates')
-                            ->whereRaw("
-                        (6371 * acos(
-                            cos(radians(?)) *
-                            cos(radians(SUBSTRING_INDEX(coordinates, ',', 1))) *
-                            cos(radians(SUBSTRING_INDEX(coordinates, ',', -1)) - radians(?)) +
-                            sin(radians(?)) *
-                            sin(radians(SUBSTRING_INDEX(coordinates, ',', 1)))
-                        ) <= ?
-                      ", [$lat, $lng, $lat, $radius]);
-                    });
-                });
+        // Фильтр по животному
+        if (!empty($filters['animal_id'])) {
+            $query->where('animal_id', $filters['animal_id']);
+        }
 
-        $sql = $query->toSql();
-        $bindings = $query->getBindings();
-        Log::info('SQL Query:', ['sql' => $sql, 'bindings' => $bindings]);
+        // Фильтр по типу объявления
+        if (!empty($filters['type_id'])) {
+            $query->where('type_id', $filters['type_id']);
+        }
 
+        // Фильтр по полу
+        if (!empty($filters['gender'])) {
+            $query->where('gender', $filters['gender']);
+        }
+
+        // Фильтр по дате
+        if (!empty($filters['date'])) {
+            $query->whereDate('date', $filters['date']);
+        }
+
+        // Фильтр по радиусу
+        if (!empty($filters['location']['coordinates']) && !empty($filters['location']['radius'])) {
+            $lat = (float)$filters['location']['coordinates'][0];
+            $lng = (float)$filters['location']['coordinates'][1];
+            $radius = (float)$filters['location']['radius'];
+
+            $query->whereNotNull('coordinates')
+                ->whereRaw("(
+                  6371 * acos(
+                      cos(radians(?)) *
+                      cos(radians(CAST(SUBSTRING_INDEX(coordinates, ',', 1) AS DECIMAL(10,6)))) *
+                      cos(radians(CAST(SUBSTRING_INDEX(coordinates, ',', -1) AS DECIMAL(10,6))) - radians(?)) +
+                      sin(radians(?)) *
+                      sin(radians(CAST(SUBSTRING_INDEX(coordinates, ',', 1) AS DECIMAL(10,6))))
+                  ) <= ?",
+                    [$lat, $lng, $lat, $radius]);
+        }
+
+        // Клонируем запрос для подсчета общего количества
         $countQuery = clone $query;
         $totalCount = $countQuery->count();
 
+        // Получаем результаты с пагинацией
         $announcements = $query
-            ->when($filters['search'] ?? null, function ($query, $search) {
+            ->when(!empty($filters['search']), function ($query) use ($filters) {
+                $search = $filters['search'];
                 return $query->orderByRaw('
                 CASE WHEN description LIKE ? THEN 1 ELSE 0 END +
                 CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC',
-                    [$search, $search]);
+                    ['%' . $search . '%', '%' . $search . '%']);
             })
             ->orderBy('date', 'desc')
             ->skip($start)
@@ -150,12 +168,11 @@ class AnnouncementsController extends Controller
             ])
             ->get()
             ->map(function ($item) {
+                // Преобразуем данные для фронтенда
                 $item->type_code = $item->typeAnnouncement->code ?? null;
-                unset($item->typeAnnouncement, $item->type_id);
-
                 $item->animal_code = $item->animal->code ?? null;
-                unset($item->animal, $item->animal_id);
 
+                // Формируем notes с иконками
                 $item->notes = $item->announcementIcons->map(function ($ai) {
                     return [
                         'icon_id' => $ai->icon->id,
@@ -163,7 +180,15 @@ class AnnouncementsController extends Controller
                         'icon_symbol' => $ai->icon->icon_symbol
                     ];
                 });
-                unset($item->announcementIcons);
+
+                // Удаляем ненужные данные
+                unset(
+                    $item->typeAnnouncement,
+                    $item->type_id,
+                    $item->animal,
+                    $item->animal_id,
+                    $item->announcementIcons
+                );
 
                 return $item;
             });
@@ -173,15 +198,9 @@ class AnnouncementsController extends Controller
             'count' => $totalCount,
             'debug' => [
                 'applied_filters' => $filters,
-                'sql_query' => $sql,
-                'sql_bindings' => $bindings,
-                'location_filter_applied' => isset($filters['location']['coordinates']) && isset($filters['location']['radius']),
-                'location_params' => isset($filters['location']) ? [
-                    'lat' => $filters['location']['coordinates'][0] ?? null,
-                    'lng' => $filters['location']['coordinates'][1] ?? null,
-                    'radius' => $filters['location']['radius'] ?? null
-                ] : null,
-                'sample_coordinates' => $announcements->take(3)->pluck('coordinates')
+                'sql_query' => $query->toSql(),
+                'sql_bindings' => $query->getBindings(),
+                'coordinates_sample' => $announcements->take(3)->pluck('coordinates')
             ]
         ]);
     }
