@@ -81,7 +81,7 @@ class AnnouncementsController extends Controller
 
         $query = Announcement::where('status_id', '1');
 
-        // Фильтры
+        // Строгие фильтры
         if (!empty($filters['address'])) {
             $query->where('address', 'LIKE', '%' . $filters['address'] . '%');
         }
@@ -110,7 +110,7 @@ class AnnouncementsController extends Controller
             $query->whereDate('date', $filters['date']);
         }
 
-        // Фильтрация по радиусу (упрощённая)
+        // Радиус: фильтрация по координатам
         if (
             !empty($filters['location']) &&
             !empty($filters['location']['coordinates']) &&
@@ -121,7 +121,6 @@ class AnnouncementsController extends Controller
             $centerLng = (float) $filters['location']['coordinates'][1];
             $radius = (float) $filters['location']['radius'];
 
-            // Упрощённое приближение радиуса в градусах
             $deltaLat = $radius / 111.12;
             $deltaLng = $radius / (111.12 * cos(deg2rad($centerLat)));
 
@@ -133,9 +132,11 @@ class AnnouncementsController extends Controller
             });
         }
 
+        // Считаем общее количество подходящих записей
         $countQuery = clone $query;
         $totalCount = $countQuery->count();
 
+        // Получаем с учетом пагинации
         $announcements = $query
             ->when(!empty($filters['search']), function ($query) use ($filters) {
                 $search = $filters['search'];
@@ -174,12 +175,13 @@ class AnnouncementsController extends Controller
             'ann' => $announcements,
             'count' => $totalCount,
             'debug' => [
-                'applied_filters' => $filters,
+                'applied_filters' => array_filter($filters, fn($v) => !is_null($v) && $v !== ''),
                 'sql_query' => $query->toSql(),
                 'sql_bindings' => $query->getBindings()
             ]
         ]);
     }
+
 
     function get(Request $request, $id){
         $user = User::where("token", $request->bearerToken())->first();
