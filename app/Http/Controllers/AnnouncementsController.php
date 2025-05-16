@@ -78,7 +78,6 @@ class AnnouncementsController extends Controller
         $count = $data['count'] ?? 12;
         $filters = $data['filters'] ?? [];
 
-        // Логируем полученные фильтры для отладки
         Log::info('Received filters:', $filters);
 
         $query = Announcement::where('status_id', '1')
@@ -112,23 +111,20 @@ class AnnouncementsController extends Controller
 
                     Log::info("Applying location filter - Lat: $lat, Lng: $lng, Radius: $radius km");
 
-                    // Убедимся, что в таблице есть latitude и longitude
                     return $query->where(function($q) use ($lat, $lng, $radius) {
-                        $q->whereNotNull('latitude')
-                            ->whereNotNull('longitude')
+                        $q->whereNotNull('coordinates')
                             ->whereRaw("
                         (6371 * acos(
                             cos(radians(?)) *
-                            cos(radians(latitude)) *
-                            cos(radians(longitude) - radians(?)) +
+                            cos(radians(SUBSTRING_INDEX(coordinates, ',', 1))) *
+                            cos(radians(SUBSTRING_INDEX(coordinates, ',', -1)) - radians(?)) +
                             sin(radians(?)) *
-                            sin(radians(latitude))
+                            sin(radians(SUBSTRING_INDEX(coordinates, ',', 1)))
                         ) <= ?
                       ", [$lat, $lng, $lat, $radius]);
                     });
                 });
 
-        // Логируем SQL запрос для отладки
         $sql = $query->toSql();
         $bindings = $query->getBindings();
         Log::info('SQL Query:', ['sql' => $sql, 'bindings' => $bindings]);
@@ -184,7 +180,8 @@ class AnnouncementsController extends Controller
                     'lat' => $filters['location']['coordinates'][0] ?? null,
                     'lng' => $filters['location']['coordinates'][1] ?? null,
                     'radius' => $filters['location']['radius'] ?? null
-                ] : null
+                ] : null,
+                'sample_coordinates' => $announcements->take(3)->pluck('coordinates')
             ]
         ]);
     }
