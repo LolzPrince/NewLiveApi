@@ -72,87 +72,91 @@ class AnnouncementsController extends Controller
     function all(Request $request){
         return response(null);
     }
-    public function search(Request $request)
-    {
-        $data = $request->all();
-        $start = $data['start'] ?? 0;
-        $count = $data['count'] ?? 12;
-        $filters = $data['filters'] ?? [];
+    function search(Request $request) {
+        // Получаем параметры запроса
+        $filters = $request->get('filters', []);
+        $start = $request->get('start', 0);
+        $count = $request->get('count', 10);
 
-        $query = $this->buildBaseQuery($filters);
-        $query = $this->applyStrictFilters($query, $filters);
+        // Извлекаем отдельные фильтры
+        $address = $filters['address'] ?? null;
+        $search = $filters['search'] ?? null;
+        $animal_id = $filters['animal_id'] ?? null;
+        $type_id = $filters['type_id'] ?? null;
+        $gender = $filters['gender'] ?? null;
+        $date = $filters['date'] ?? null;
+        $location = $filters['location'] ?? null;
 
-        // Считаем общее количество подходящих записей
-        $totalCount = $query->count();
-
-        // Получаем с учетом пагинации
-        $announcements = $this->getPaginatedResults($query, $filters, $start, $count);
-
-        // Применяем фильтр по радиусу уже в PHP, если нужно
-        if ($this->shouldApplyLocationFilter($filters)) {
-            $announcements = $this->filterByLocation($announcements, $filters['location']);
-        }
-
-        return response([
-            'ann' => $announcements,
-            'count' => $totalCount,
-            'debug' => [
-                'applied_filters' => array_filter($filters, fn($v) => !is_null($v) && $v !== ''),
-                'sql_query' => $query->toSql(),
-                'sql_bindings' => $query->getBindings()
-            ]
-        ]);
-    }
-
-    protected function buildBaseQuery(array $filters)
-    {
-        $query = Announcement::where('status_id', '1');
-
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('description', 'LIKE', '%' . $search . '%')
-                    ->orWhere('address', 'LIKE', '%' . $search . '%');
+        // Базовый запрос с условиями
+        $query = Announcement::where('status_id', '1')
+            ->when($address, function ($query, $address) {
+                return $query->where('address', 'LIKE', '%' . $address . '%');
+            })
+            ->when($search, function ($query, $search) {
+                return $query->where(function ($query) use ($search) {
+                    $query->where('description', 'LIKE', '%' . $search . '%')
+                        ->orWhere('address', 'LIKE', '%' . $search . '%');
+                });
+            })
+            ->when($animal_id, function ($query, $animal_id) {
+                return $query->where('animal_id', $animal_id);
+            })
+            ->when($type_id, function ($query, $type_id) {
+                return $query->where('type_id', $type_id);
+            })
+            ->when($gender, function ($query, $gender) {
+                return $query->where('gender', $gender);
+            })
+            ->when($date, function ($query, $date) {
+                return $query->whereDate('date', $date);
             });
+
+        // Фильтрация по координатам (если указаны)
+        if ($location && isset($location['coordinates'])){
+            $centerLat = $location['coordinates'][0];
+            $centerLng = $location['coordinates'][1];
+            $radius = $location['radius'] ?? 1; // по умолчанию 1 км
+
+            $query->where(function($query) use ($centerLat, $centerLng, $radius) {
+                $query->whereNotNull('coordinates')
+                    ->where('coordinates', '!=', '');
+            });
+
+            // Клонируем запрос для дальнейшей обработки
+            $filteredQuery = clone $query;
+            $announcements = $filteredQuery->get();
+
+            // Фильтруем по расстоянию в PHP
+            $announcements = $announcements->filter(function($announcement) use ($centerLat, $centerLng, $radius) {
+                $coords = explode(',', $announcement->coordinates);
+                if (count($coords) !== 2) return false;
+
+                $lat = trim($coords[0]);
+                $lng = trim($coords[1]);
+
+                if (!is_numeric($lat) || !is_numeric($lng)) return false;
+
+                $distance = $this->calculateDistance($centerLat, $centerLng, $lat, $lng);
+                return $distance <= $radius;
+            });
+
+            // Получаем ID подходящих объявлений
+            $filteredIds = $announcements->pluck('id')->toArray();
+
+            // Применяем фильтр по ID к основному запросу
+            $query->whereIn('id', $filteredIds);
         }
 
-        return $query;
-    }
+        // Клонируем запрос для подсчета общего количества
+        $countQuery = clone $query;
 
-    protected function applyStrictFilters($query, array $filters)
-    {
-        if (!empty($filters['address'])) {
-            $query->where('address', 'LIKE', '%' . $filters['address'] . '%');
-        }
-
-        if (!empty($filters['animal_id'])) {
-            $query->where('animal_id', $filters['animal_id']);
-        }
-
-        if (!empty($filters['type_id'])) {
-            $query->where('type_id', $filters['type_id']);
-        }
-
-        if (!empty($filters['gender'])) {
-            $query->where('gender', $filters['gender']);
-        }
-
-        if (!empty($filters['date'])) {
-            $query->whereDate('date', $filters['date']);
-        }
-
-        return $query;
-    }
-
-    protected function getPaginatedResults($query, array $filters, int $start, int $count)
-    {
-        return $query
-            ->when(!empty($filters['search']), function ($query) use ($filters) {
-                $search = $filters['search'];
+        // Получаем результаты с пагинацией
+        $announcements = $query
+            ->when($search, function ($query, $search) {
                 return $query->orderByRaw('
                 CASE WHEN description LIKE ? THEN 1 ELSE 0 END +
-                CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC
-            ', ['%' . $search . '%', '%' . $search . '%']);
+                CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC',
+                    [$search, $search]);
             })
             ->orderBy('date', 'desc')
             ->skip($start)
@@ -165,9 +169,15 @@ class AnnouncementsController extends Controller
             ])
             ->get()
             ->map(function ($item) {
+                // Добавляем type_code к результату
                 $item->type_code = $item->typeAnnouncement->code ?? null;
-                $item->animal_code = $item->animal->code ?? null;
+                unset($item->typeAnnouncement, $item->type_id);
 
+                // Добавляем animal_code к результату
+                $item->animal_code = $item->animal->code ?? null;
+                unset($item->animal, $item->animal_id);
+
+                // Формируем notes с иконками
                 $item->notes = $item->announcementIcons->map(function ($ai) {
                     return [
                         'icon_id' => $ai->icon->id,
@@ -175,63 +185,42 @@ class AnnouncementsController extends Controller
                         'icon_symbol' => $ai->icon->icon_symbol
                     ];
                 });
+                unset($item->announcementIcons);
 
-                unset($item->typeAnnouncement, $item->type_id, $item->animal, $item->animal_id, $item->announcementIcons);
                 return $item;
             });
+
+        // Получаем общее количество
+        $totalCount = $countQuery->count();
+
+        return response([
+            'ann' => $announcements,
+            'count' => $totalCount
+        ]);
     }
 
-    protected function shouldApplyLocationFilter(array $filters): bool
-    {
-        return !empty($filters['location']) &&
-            !empty($filters['location']['coordinates']) &&
-            count($filters['location']['coordinates']) === 2 &&
-            !empty($filters['location']['radius']);
-    }
-
-    protected function filterByLocation($announcements, array $location)
-    {
-        $centerLat = (float) $location['coordinates'][0];
-        $centerLng = (float) $location['coordinates'][1];
-        $radius = (float) $location['radius'];
-
-        return $announcements->filter(function ($announcement) use ($centerLat, $centerLng, $radius) {
-            if (empty($announcement->coordinates)) {
-                return false;
-            }
-
-            // Разбиваем координаты на широту и долготу
-            $coords = explode(',', $announcement->coordinates);
-            if (count($coords) !== 2) {
-                return false;
-            }
-
-            $announcementLng = (float) trim($coords[0]);
-            $announcementLat = (float) trim($coords[1]);
-
-            // Вычисляем расстояние по формуле гаверсинусов
-            $distance = $this->calculateDistance($centerLat, $centerLng, $announcementLat, $announcementLng);
-
-            return $distance <= $radius;
-        });
-    }
-
-    protected function calculateDistance(float $lat1, float $lon1, float $lat2, float $lon2): float
-    {
+    /**
+     * Вычисляет расстояние между двумя точками на Земле (в км)
+     * Использует формулу гаверсинусов
+     */
+    private function calculateDistance($lat1, $lon1, $lat2, $lon2) {
         $earthRadius = 6371; // радиус Земли в км
+
+        $lat1 = floatval($lat1);
+        $lon1 = floatval($lon1);
+        $lat2 = floatval($lat2);
+        $lon2 = floatval($lon2);
 
         $dLat = deg2rad($lat2 - $lat1);
         $dLon = deg2rad($lon2 - $lon1);
 
-        $a = sin($dLat / 2) * sin($dLat / 2) +
+        $a = sin($dLat/2) * sin($dLat/2) +
             cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
-            sin($dLon / 2) * sin($dLon / 2);
-
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+            sin($dLon/2) * sin($dLon/2);
+        $c = 2 * atan2(sqrt($a), sqrt(1-$a));
 
         return $earthRadius * $c;
     }
-
 
     function get(Request $request, $id){
         $user = User::where("token", $request->bearerToken())->first();
