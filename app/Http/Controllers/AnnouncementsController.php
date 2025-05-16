@@ -72,7 +72,8 @@ class AnnouncementsController extends Controller
     function all(Request $request){
         return response(null);
     }
-    public function search(Request $request) {
+    public function search(Request $request)
+    {
         $data = $request->all();
         $start = $data['start'] ?? 0;
         $count = $data['count'] ?? 12;
@@ -80,14 +81,14 @@ class AnnouncementsController extends Controller
 
         $query = Announcement::where('status_id', '1');
 
-        // Обычные фильтры (без изменений)
+        // Фильтры
         if (!empty($filters['address'])) {
             $query->where('address', 'LIKE', '%' . $filters['address'] . '%');
         }
 
         if (!empty($filters['search'])) {
             $search = $filters['search'];
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('description', 'LIKE', '%' . $search . '%')
                     ->orWhere('address', 'LIKE', '%' . $search . '%');
             });
@@ -109,23 +110,27 @@ class AnnouncementsController extends Controller
             $query->whereDate('date', $filters['date']);
         }
 
-        // Фильтр по радиусу для SQLite
-        if (!empty($filters['location']['coordinates']) && !empty($filters['location']['radius'])) {
-            $centerLat = (float)$filters['location']['coordinates'][0];
-            $centerLng = (float)$filters['location']['coordinates'][1];
-            $radius = (float)$filters['location']['radius'];
+        // Фильтрация по радиусу (упрощённая)
+        if (
+            !empty($filters['location']) &&
+            !empty($filters['location']['coordinates']) &&
+            count($filters['location']['coordinates']) === 2 &&
+            !empty($filters['location']['radius'])
+        ) {
+            $centerLat = (float) $filters['location']['coordinates'][0];
+            $centerLng = (float) $filters['location']['coordinates'][1];
+            $radius = (float) $filters['location']['radius'];
 
-            // SQLite не поддерживает тригонометрические функции из коробки, поэтому используем упрощенный расчет
-            $query->whereNotNull('coordinates')
-                ->where(function($q) use ($centerLat, $centerLng, $radius) {
-                    $q->whereRaw("
-                      ABS(CAST(SUBSTR(coordinates, 1, INSTR(coordinates, ',') - 1) AS REAL) - ?) <= ?
-                      AND ABS(CAST(SUBSTR(coordinates, INSTR(coordinates, ',') + 1) AS REAL) - ?) <= ?
-                  ", [
-                        $centerLat, $radius / 111.12, // 1 градус широты ≈ 111.12 км
-                        $centerLng, $radius / (111.12 * cos(rad2deg($centerLat)))
-                    ]);
-                });
+            // Упрощённое приближение радиуса в градусах
+            $deltaLat = $radius / 111.12;
+            $deltaLng = $radius / (111.12 * cos(deg2rad($centerLat)));
+
+            $query->whereNotNull('coordinates')->where(function ($q) use ($centerLat, $centerLng, $deltaLat, $deltaLng) {
+                $q->whereRaw("
+                ABS(CAST(SUBSTR(coordinates, 1, INSTR(coordinates, ',') - 1) AS REAL) - ?) <= ?
+                AND ABS(CAST(SUBSTR(coordinates, INSTR(coordinates, ',') + 1) AS REAL) - ?) <= ?
+            ", [$centerLat, $deltaLat, $centerLng, $deltaLng]);
+            });
         }
 
         $countQuery = clone $query;
@@ -136,8 +141,8 @@ class AnnouncementsController extends Controller
                 $search = $filters['search'];
                 return $query->orderByRaw('
                 CASE WHEN description LIKE ? THEN 1 ELSE 0 END +
-                CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC',
-                    ['%' . $search . '%', '%' . $search . '%']);
+                CASE WHEN address LIKE ? THEN 1 ELSE 0 END DESC
+            ', ['%' . $search . '%', '%' . $search . '%']);
             })
             ->orderBy('date', 'desc')
             ->skip($start)
@@ -175,6 +180,7 @@ class AnnouncementsController extends Controller
             ]
         ]);
     }
+
     function get(Request $request, $id){
         $user = User::where("token", $request->bearerToken())->first();
         $ann = Announcement::with(['images:id,ads_id,path', 'user:id,name,phone', 'status'])
