@@ -324,4 +324,5 @@ class AnnouncementsController extends Controller
 
         return response()->json(['id' => $ann->id], 200);
     }
+
 }
