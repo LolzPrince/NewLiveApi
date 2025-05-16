@@ -106,26 +106,32 @@ class AnnouncementsController extends Controller
             ->when(isset($filters['location']['coordinates']) && isset($filters['location']['radius']),
                 function ($query) use ($filters) {
                     $location = $filters['location'];
-                    $lat = $location['coordinates'][0];
-                    $lng = $location['coordinates'][1];
-                    $radius = $location['radius'];
+                    $lat = (float)$location['coordinates'][0];
+                    $lng = (float)$location['coordinates'][1];
+                    $radius = (float)$location['radius'];
 
                     Log::info("Applying location filter - Lat: $lat, Lng: $lng, Radius: $radius km");
 
-                    // Альтернативный вариант расчета расстояния
-                    return $query->whereRaw("
-                    (6371 * acos(
-                        cos(radians(?)) *
-                        cos(radians(latitude)) *
-                        cos(radians(longitude) - radians(?)) +
-                        sin(radians(?)) *
-                        sin(radians(latitude))
-                    ) <= ?
-                ", [$lat, $lng, $lat, $radius]);
+                    // Убедимся, что в таблице есть latitude и longitude
+                    return $query->where(function($q) use ($lat, $lng, $radius) {
+                        $q->whereNotNull('latitude')
+                            ->whereNotNull('longitude')
+                            ->whereRaw("
+                        (6371 * acos(
+                            cos(radians(?)) *
+                            cos(radians(latitude)) *
+                            cos(radians(longitude) - radians(?)) +
+                            sin(radians(?)) *
+                            sin(radians(latitude))
+                        ) <= ?
+                      ", [$lat, $lng, $lat, $radius]);
+                    });
                 });
 
         // Логируем SQL запрос для отладки
-        Log::info('SQL Query:', ['sql' => $query->toSql(), 'bindings' => $query->getBindings()]);
+        $sql = $query->toSql();
+        $bindings = $query->getBindings();
+        Log::info('SQL Query:', ['sql' => $sql, 'bindings' => $bindings]);
 
         $countQuery = clone $query;
         $totalCount = $countQuery->count();
@@ -168,7 +174,18 @@ class AnnouncementsController extends Controller
 
         return response([
             'ann' => $announcements,
-            'count' => $totalCount
+            'count' => $totalCount,
+            'debug' => [
+                'applied_filters' => $filters,
+                'sql_query' => $sql,
+                'sql_bindings' => $bindings,
+                'location_filter_applied' => isset($filters['location']['coordinates']) && isset($filters['location']['radius']),
+                'location_params' => isset($filters['location']) ? [
+                    'lat' => $filters['location']['coordinates'][0] ?? null,
+                    'lng' => $filters['location']['coordinates'][1] ?? null,
+                    'radius' => $filters['location']['radius'] ?? null
+                ] : null
+            ]
         ]);
     }
     function get(Request $request, $id){
