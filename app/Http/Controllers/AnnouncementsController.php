@@ -79,12 +79,34 @@ class AnnouncementsController extends Controller
         $count = $data['count'] ?? 12;
         $filters = $data['filters'] ?? [];
 
-        $query = Announcement::where('status_id', '1');
+        $query = $this->buildBaseQuery($filters);
+        $query = $this->applyStrictFilters($query, $filters);
 
-        // Строгие фильтры
-        if (!empty($filters['address'])) {
-            $query->where('address', 'LIKE', '%' . $filters['address'] . '%');
+        // Считаем общее количество подходящих записей
+        $totalCount = $query->count();
+
+        // Получаем с учетом пагинации
+        $announcements = $this->getPaginatedResults($query, $filters, $start, $count);
+
+        // Применяем фильтр по радиусу уже в PHP, если нужно
+        if ($this->shouldApplyLocationFilter($filters)) {
+            $announcements = $this->filterByLocation($announcements, $filters['location']);
         }
+
+        return response([
+            'ann' => $announcements,
+            'count' => $totalCount,
+            'debug' => [
+                'applied_filters' => array_filter($filters, fn($v) => !is_null($v) && $v !== ''),
+                'sql_query' => $query->toSql(),
+                'sql_bindings' => $query->getBindings()
+            ]
+        ]);
+    }
+
+    protected function buildBaseQuery(array $filters)
+    {
+        $query = Announcement::where('status_id', '1');
 
         if (!empty($filters['search'])) {
             $search = $filters['search'];
@@ -92,6 +114,15 @@ class AnnouncementsController extends Controller
                 $q->where('description', 'LIKE', '%' . $search . '%')
                     ->orWhere('address', 'LIKE', '%' . $search . '%');
             });
+        }
+
+        return $query;
+    }
+
+    protected function applyStrictFilters($query, array $filters)
+    {
+        if (!empty($filters['address'])) {
+            $query->where('address', 'LIKE', '%' . $filters['address'] . '%');
         }
 
         if (!empty($filters['animal_id'])) {
@@ -110,34 +141,12 @@ class AnnouncementsController extends Controller
             $query->whereDate('date', $filters['date']);
         }
 
-        // Радиус: фильтрация по координатам
-        if (
-            !empty($filters['location']) &&
-            !empty($filters['location']['coordinates']) &&
-            count($filters['location']['coordinates']) === 2 &&
-            !empty($filters['location']['radius'])
-        ) {
-            $centerLat = (float) $filters['location']['coordinates'][0];
-            $centerLng = (float) $filters['location']['coordinates'][1];
-            $radius = (float) $filters['location']['radius'];
+        return $query;
+    }
 
-            $deltaLat = $radius / 111.12;
-            $deltaLng = $radius / (111.12 * cos(deg2rad($centerLat)));
-
-            $query->whereNotNull('coordinates')->where(function ($q) use ($centerLat, $centerLng, $deltaLat, $deltaLng) {
-                $q->whereRaw("
-                ABS(CAST(SUBSTR(coordinates, INSTR(coordinates, ',') + 1) AS REAL) - ?) <= ?
-                AND ABS(CAST(SUBSTR(coordinates, 1, INSTR(coordinates, ',') - 1) AS REAL) - ?) <= ?
-            ", [$centerLat, $deltaLat, $centerLng, $deltaLng]);
-            });
-        }
-
-        // Считаем общее количество подходящих записей
-        $countQuery = clone $query;
-        $totalCount = $countQuery->count();
-
-        // Получаем с учетом пагинации
-        $announcements = $query
+    protected function getPaginatedResults($query, array $filters, int $start, int $count)
+    {
+        return $query
             ->when(!empty($filters['search']), function ($query) use ($filters) {
                 $search = $filters['search'];
                 return $query->orderByRaw('
@@ -170,16 +179,57 @@ class AnnouncementsController extends Controller
                 unset($item->typeAnnouncement, $item->type_id, $item->animal, $item->animal_id, $item->announcementIcons);
                 return $item;
             });
+    }
 
-        return response([
-            'ann' => $announcements,
-            'count' => $totalCount,
-            'debug' => [
-                'applied_filters' => array_filter($filters, fn($v) => !is_null($v) && $v !== ''),
-                'sql_query' => $query->toSql(),
-                'sql_bindings' => $query->getBindings()
-            ]
-        ]);
+    protected function shouldApplyLocationFilter(array $filters): bool
+    {
+        return !empty($filters['location']) &&
+            !empty($filters['location']['coordinates']) &&
+            count($filters['location']['coordinates']) === 2 &&
+            !empty($filters['location']['radius']);
+    }
+
+    protected function filterByLocation($announcements, array $location)
+    {
+        $centerLat = (float) $location['coordinates'][0];
+        $centerLng = (float) $location['coordinates'][1];
+        $radius = (float) $location['radius'];
+
+        return $announcements->filter(function ($announcement) use ($centerLat, $centerLng, $radius) {
+            if (empty($announcement->coordinates)) {
+                return false;
+            }
+
+            // Разбиваем координаты на широту и долготу
+            $coords = explode(',', $announcement->coordinates);
+            if (count($coords) !== 2) {
+                return false;
+            }
+
+            $announcementLng = (float) trim($coords[0]);
+            $announcementLat = (float) trim($coords[1]);
+
+            // Вычисляем расстояние по формуле гаверсинусов
+            $distance = $this->calculateDistance($centerLat, $centerLng, $announcementLat, $announcementLng);
+
+            return $distance <= $radius;
+        });
+    }
+
+    protected function calculateDistance(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $earthRadius = 6371; // радиус Земли в км
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2) +
+            cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
+            sin($dLon / 2) * sin($dLon / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return $earthRadius * $c;
     }
 
 
