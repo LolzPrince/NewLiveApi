@@ -302,27 +302,109 @@ class AnnouncementsController extends Controller
     function get_types(Request $request){
         return response()->json(TypeAnnouncement::all());
     }
-    function edit_ann(Request $request) {
+    public function editAnnouncement(Request $request)
+    {
         $user = User::where('token', $request->bearerToken())->first();
-
         if (!$user) {
             return response()->json(['message' => 'Неверный пользователь'], 401);
         }
 
-        $ann = Announcement::find($request->get('id'));
+        $validate = Validator::make($request->all(), [
+            'id' => 'required|exists:announcements,id',
+            'description' => 'required|string|max:1000',
+            'address' => 'required|string',
+            'date' => 'required|date',
+            'coordinates' => 'nullable|string',
+        ]);
 
-        if (!$ann) {
-            return response()->json(['message' => 'Объявление не найдено'], 404);
+        if ($validate->fails()) {
+            return response()->json(["error" => ["errors" => $validate->errors()]], 400);
+        }
+
+        $ann = Announcement::find($request->get('id'));
+        if ($ann->user_id != $user->id) {
+            return response()->json(['message' => 'Нет прав на редактирование'], 403);
         }
 
         $ann->update([
             'date' => $request->get('date'),
             'description' => $request->get('description'),
             'address' => $request->get('address'),
-            'status_id' => 2
+            'coordinates' => $request->get('coordinates'),
         ]);
 
-        return response()->json(['id' => $ann->id], 200);
+        return response()->json([
+            'id' => $ann->id,
+            'ann' => $ann
+        ], 200);
     }
+    public function updatePhotos(Request $request)
+    {
+        $user = User::where('token', $request->bearerToken())->first();
+        if (!$user) {
+            return response()->json(['message' => 'Неверный пользователь'], 401);
+        }
 
+        $validate = Validator::make($request->all(), [
+            'ann_id' => 'required|exists:announcements,id',
+            'new_images.*' => 'image|mimes:jpeg,png,jpg|max:10240',
+            'deleted_images.*' => 'numeric',
+        ]);
+
+        if ($validate->fails()) {
+            return response()->json(["error" => ["errors" => $validate->errors()]], 400);
+        }
+
+        $ann = Announcement::find($request->get('ann_id'));
+        if ($ann->user_id != $user->id) {
+            return response()->json(['message' => 'Нет прав на редактирование'], 403);
+        }
+
+        // Удаление фото
+        if ($request->has('deleted_images')) {
+            $deletedImages = $request->get('deleted_images');
+            $imagesToDelete = Image::whereIn('id', $deletedImages)
+                ->where('ads_id', $ann->id)
+                ->get();
+
+            // Физическое удаление файлов
+            foreach ($imagesToDelete as $image) {
+                Storage::disk('public')->delete(str_replace('/storage/', '', $image->path));
+            }
+
+            // Удаление записей из БД
+            Image::whereIn('id', $deletedImages)
+                ->where('ads_id', $ann->id)
+                ->delete();
+        }
+
+        // Добавление новых фото
+        $newImages = [];
+        if ($request->hasFile('new_images')) {
+            $typeAnnouncement = TypeAnnouncement::find($ann->type_id);
+            $code = $typeAnnouncement->code;
+
+            foreach ($request->file('new_images') as $key => $image) {
+                $randomString = Str::random(5);
+                $filename = "{$code}_{$ann->id}_{$randomString}." . $image->getClientOriginalExtension();
+                $path = $image->storeAs("announcements/{$code}", $filename, 'public');
+
+                $newImage = Image::create([
+                    'ads_id' => $ann->id,
+                    'path' => "/storage/" . $path,
+                    'code' => "IMG_{$ann->id}_" . Str::random(8)
+                ]);
+
+                $newImages[] = $newImage;
+            }
+        }
+
+        // Получаем обновленный список изображений
+        $updatedImages = Image::where('ads_id', $ann->id)->get();
+
+        return response()->json([
+            'success' => true,
+            'images' => $updatedImages
+        ], 200);
+    }
 }
