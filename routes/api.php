@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\AnnouncementsController;
 use App\Http\Controllers\CommentsController;
@@ -36,6 +37,28 @@ Route::middleware('auth:api')->group(function () {
         Route::get('/reviews', [ModeratorController::class, 'getPendingReviews']);
         Route::post('/reviews/{id}/approve', [ModeratorController::class, 'approveReview']);
         Route::post('/reviews/{id}/reject', [ModeratorController::class, 'rejectReview']);
+    });
+    Route::prefix('admin')->group(function () {
+        // Управление модераторами
+        Route::prefix('moderators')->group(function () {
+            Route::get('/', [AdminController::class, 'index']);
+            Route::post('/', [AdminController::class, 'store']);
+            Route::get('/{id}', [AdminController::class, 'show']);
+            Route::put('/{id}', [AdminController::class, 'update']);
+            Route::delete('/{id}', [AdminController::class, 'destroy']);
+        });
+
+        // Управление пользователями
+        Route::get('/users', [AdminController::class, 'getUsers']);
+        Route::delete('/users/{id}', [AdminController::class, 'deleteUser']);
+
+        // Управление отзывами
+        Route::get('/reviews', [AdminController::class, 'getReviews']);
+        Route::delete('/reviews/{id}', [AdminController::class, 'deleteReview']);
+
+        // Управление объявлениями
+        Route::get('/advertisements', [AdminController::class, 'getAdvertisements']);
+        Route::delete('/advertisements/{id}', [AdminController::class, 'deleteAdvertisement']);
     });
 });
 Route::prefix('password')->group(function() {
