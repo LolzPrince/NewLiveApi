@@ -243,7 +243,7 @@ class UserController extends Controller
         return response()->json(['message' => 'Пароль успешно изменен', 'data'=>$user]);
     }
     function getUser(Request $request){
-        $user = User::where('token', $request->get('token'))->first();
+        $user = User::where('token', $request->bearerToken())->first();
         if (is_null($user)){
             return response()->json([
                 "message"=>"Unauthorized"

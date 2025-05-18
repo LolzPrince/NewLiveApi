@@ -14,7 +14,6 @@ Route::post("/registration", [UserController::class, "register"]);
 Route::post('/verify_email', [UserController::class, 'verify']);
 Route::post('/resend_verification', [UserController::class, 'resend']);
 Route::post("/auth", [UserController::class, "auth"]);
-Route::post("/user", [UserController::class, "getUser"]);
 Route::post("/announcements", [AnnouncementsController::class, "search"]);
 Route::get("/announcements_{id}", [AnnouncementsController::class, "get"]);
 Route::post("/announcements_types", [AnnouncementsController::class, "get_types"]);
@@ -23,6 +22,7 @@ Route::post("/announcements_del", [AnnouncementsController::class, "delite_ann"]
 Route::get("/comments", [CommentsController::class, "get_all"]);
 Route::post("/notes", [NoteController::class, "get_notes"]);
 Route::middleware('auth:api')->group(function () {
+    Route::post("/user", [UserController::class, "getUser"]);
     Route::post("/announcements_main", [AnnouncementsController::class, "main_ann"]);
     Route::post("/announcements_add", [AnnouncementsController::class, "add"]);
     Route::post("/announcements_edit", [AnnouncementsController::class, "edit_ann"]);
