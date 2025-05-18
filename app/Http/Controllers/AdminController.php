@@ -83,7 +83,7 @@ class AdminController extends Controller
     {
         $perPage = $request->input('per_page', 15);
 
-        $users = User::where('role_id', '!=', 9)
+        $users = User::where('role_id', 9)
             ->select(['id', 'name', 'email', 'phone', 'role_id', 'created_at'])
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
