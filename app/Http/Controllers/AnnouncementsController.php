@@ -364,7 +364,7 @@ class AnnouncementsController extends Controller
                 $fileName = 'announcement_' . $ann->id . '_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
                 // Сохраняем файл в публичную папку (например, public/uploads/announcements)
-                $path = 'uploads/announcements/';
+                $path = '/announcements/';
                 $file->move(public_path($path), $fileName);
 
                 // Сохраняем информацию о файле в БД
