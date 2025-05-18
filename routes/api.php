@@ -26,7 +26,6 @@ Route::middleware('auth:api')->group(function () {
     Route::post("/announcements_main", [AnnouncementsController::class, "main_ann"]);
     Route::post("/announcements_add", [AnnouncementsController::class, "add"]);
     Route::post("/announcements_edit", [AnnouncementsController::class, "editAnnouncement"]);
-    Route::post("/announcements_update_photos", [AnnouncementsController::class, "updatePhotos"]);
     Route::post('/comments', [CommentsController::class, 'store']);
     Route::prefix('moderator')->group(function (){
         Route::get('/announcements', [ModeratorController::class, 'getPendingAnnouncements']);

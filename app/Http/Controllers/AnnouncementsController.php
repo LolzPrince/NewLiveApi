@@ -315,6 +315,8 @@ class AnnouncementsController extends Controller
             'address' => 'required|string',
             'date' => 'required|date',
             'coordinates' => 'nullable|string',
+            'new_images.*' => 'nullable|image|mimes:jpeg,png,jpg|max:10240', // 10MB max
+            'deleted_images.*' => 'nullable|integer|exists:images,id',
         ]);
 
         if ($validate->fails()) {
@@ -326,6 +328,7 @@ class AnnouncementsController extends Controller
             return response()->json(['message' => 'Нет прав на редактирование'], 403);
         }
 
+        // Обновляем основные данные объявления
         $ann->update([
             'date' => $request->get('date'),
             'description' => $request->get('description'),
@@ -333,78 +336,53 @@ class AnnouncementsController extends Controller
             'coordinates' => $request->get('coordinates'),
         ]);
 
-        return response()->json([
-            'id' => $ann->id,
-            'ann' => $ann
-        ], 200);
-    }
-    public function updatePhotos(Request $request)
-    {
-        $user = User::where('token', $request->bearerToken())->first();
-        if (!$user) {
-            return response()->json(['message' => 'Неверный пользователь'], 401);
-        }
-
-        $validate = Validator::make($request->all(), [
-            'ann_id' => 'required|exists:announcements,id',
-            'new_images.*' => 'image|mimes:jpeg,png,jpg|max:10240',
-            'deleted_images.*' => 'numeric',
-        ]);
-
-        if ($validate->fails()) {
-            return response()->json(["error" => ["errors" => $validate->errors()]], 400);
-        }
-
-        $ann = Announcement::find($request->get('ann_id'));
-        if ($ann->user_id != $user->id) {
-            return response()->json(['message' => 'Нет прав на редактирование'], 403);
-        }
-
-        // Удаление фото
+        // Обработка удаленных изображений
         if ($request->has('deleted_images')) {
             $deletedImages = $request->get('deleted_images');
-            $imagesToDelete = Image::whereIn('id', $deletedImages)
-                ->where('ads_id', $ann->id)
-                ->get();
+            if (is_array($deletedImages) && count($deletedImages) > 0) {
+                // Удаляем изображения из базы и файловой системы
+                $imagesToDelete = Image::whereIn('id', $deletedImages)
+                    ->where('ads_id', $ann->id)
+                    ->get();
 
-            // Физическое удаление файлов
-            foreach ($imagesToDelete as $image) {
-                Storage::disk('public')->delete(str_replace('/storage/', '', $image->path));
+                foreach ($imagesToDelete as $image) {
+                    // Удаляем файл
+                    $filePath = public_path($image->path);
+                    if (file_exists($filePath)) {
+                        unlink($filePath);
+                    }
+                    // Удаляем запись из БД
+                    $image->delete();
+                }
             }
-
-            // Удаление записей из БД
-            Image::whereIn('id', $deletedImages)
-                ->where('ads_id', $ann->id)
-                ->delete();
         }
 
-        // Добавление новых фото
-        $newImages = [];
+        // Обработка новых изображений
         if ($request->hasFile('new_images')) {
-            $typeAnnouncement = TypeAnnouncement::find($ann->type_id);
-            $code = $typeAnnouncement->code;
+            foreach ($request->file('new_images') as $file) {
+                // Генерируем уникальное имя файла
+                $fileName = 'announcement_' . $ann->id . '_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
-            foreach ($request->file('new_images') as $key => $image) {
-                $randomString = Str::random(5);
-                $filename = "{$code}_{$ann->id}_{$randomString}." . $image->getClientOriginalExtension();
-                $path = $image->storeAs("announcements/{$code}", $filename, 'public');
+                // Сохраняем файл в публичную папку (например, public/uploads/announcements)
+                $path = 'uploads/announcements/';
+                $file->move(public_path($path), $fileName);
 
-                $newImage = Image::create([
+                // Сохраняем информацию о файле в БД
+                Image::create([
                     'ads_id' => $ann->id,
-                    'path' => "/storage/" . $path,
-                    'code' => "IMG_{$ann->id}_" . Str::random(8)
+                    'path' => $path . $fileName,
+                    'code' => Str::uuid(),
                 ]);
-
-                $newImages[] = $newImage;
             }
         }
 
-        // Получаем обновленный список изображений
-        $updatedImages = Image::where('ads_id', $ann->id)->get();
+        // Получаем обновленные данные объявления с изображениями
+        $updatedAnnouncement = Announcement::with('images')->find($ann->id);
 
         return response()->json([
-            'success' => true,
-            'images' => $updatedImages
+            'id' => $ann->id,
+            'ann' => $updatedAnnouncement
         ], 200);
     }
+
 }
