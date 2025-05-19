@@ -93,7 +93,7 @@ class AdminController extends Controller
 
     public function deleteUser($id)
     {
-        $user = User::where('role_id', '!=', 9)->findOrFail($id);
+        $user = User::where('role_id',  9)->findOrFail($id);
 
         // Удаляем связанные данные
         Comments::where('user_id', $id)->delete();
