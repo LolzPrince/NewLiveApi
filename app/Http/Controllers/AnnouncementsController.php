@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Announcement;
 use App\Models\AnnouncementIcon;
 use App\Models\Image;
+use App\Models\StatusAnnouncement;
 use App\Models\TypeAnnouncement;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -301,6 +302,9 @@ class AnnouncementsController extends Controller
     }
     function get_types(Request $request){
         return response()->json(TypeAnnouncement::all());
+    }
+    function get_statuses(Request $request){
+        return response()->json(StatusAnnouncement::all());
     }
     public function editAnnouncement(Request $request)
     {

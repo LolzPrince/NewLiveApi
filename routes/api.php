@@ -18,6 +18,7 @@ Route::post("/auth", [UserController::class, "auth"]);
 Route::post("/announcements", [AnnouncementsController::class, "search"]);
 Route::get("/announcements_{id}", [AnnouncementsController::class, "get"]);
 Route::post("/announcements_types", [AnnouncementsController::class, "get_types"]);
+Route::post("/announcement_statuses", [AnnouncementsController::class, "get_statuses"]);
 Route::post("/animals", [AnimalController::class, "all"]);
 Route::post("/announcements_del", [AnnouncementsController::class, "delite_ann"]);
 Route::get("/comments", [CommentsController::class, "get_all"]);
